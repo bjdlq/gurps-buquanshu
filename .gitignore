@@ -1,0 +1,36 @@
+# ---- 构建产物与中间态（可随时重建，不纳入版本管理）----
+/site/
+/work/
+manifest.jsonl
+
+# ---- 隐私：真实密钥配置只留本地，仓库放占位符模板 wrangler.example.toml ----
+/wrangler.toml
+
+# ---- 内部文档（交接/运维记录，不公开）----
+/项目交接报告.md
+
+# ---- 内容与素材：体量大 / 含版权书源 / 第三方数据，只留本地 ----
+#   content/  翻译定稿 md（真源，本地为资产）
+#   assets/   站点图片
+#   文本/     原版 PDF / docx 书源（版权文件，绝不公开）
+#   work/     逐轮入库、备份、读者反馈等全部中间态（上面已整目录忽略）
+/content/
+/assets/
+/文本/
+/raw/
+
+# ---- 本地工具缓存与平台产物 ----
+/.wrangler/
+/.zcode/
+.wbapp_*.genie
+
+# ---- Python ----
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# ---- 系统 ----
+Thumbs.db
+desktop.ini
+.DS_Store

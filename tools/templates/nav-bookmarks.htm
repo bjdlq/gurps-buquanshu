@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>书签</title>
+<script>
+(function () {
+  try {
+    var raw = localStorage.getItem('{{STORAGE_PREFIX}}state');
+    var s = raw ? JSON.parse(raw) : {};
+    var mode = s.theme || '{{DEFAULT_THEME}}';
+    var dark = mode === 'dark' || (mode === 'system' && window.matchMedia &&
+      window.matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    if (s.fontUi) document.documentElement.style.fontSize = s.fontUi + 'px';
+  } catch (e) {}
+})();
+</script>
+<link rel="stylesheet" href="assets/nav.css">
+</head>
+<body>
+  <div class="nav-toolbar">
+    <div class="nav-toolbar-row">
+      <span id="status"></span>
+      <span class="spacer"></span>
+      <button id="addCurrent" type="button">收藏当前页</button>
+      <button id="clearAll" type="button">全部清空</button>
+    </div>
+  </div>
+  <div class="list" id="list"></div>
+  <script>
+  var KEY = '{{STORAGE_PREFIX}}state';
+  var TITLES = {{TITLES_JSON}};
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined && text !== null) e.textContent = text;
+    return e;
+  }
+
+  function read() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      var s = raw ? JSON.parse(raw) : {};
+      return { state: s, marks: s.bookmarks || [] };
+    } catch (e) { return { state: {}, marks: [] }; }
+  }
+
+  function save(state, marks) {
+    try {
+      state.bookmarks = marks;
+      localStorage.setItem(KEY, JSON.stringify(state));
+    } catch (e) {}
+  }
+
+  function currentPage() {
+    try {
+      if (window.parent && window.parent.location) {
+        var q = new URL(window.parent.location.href).searchParams.get('page') || '';
+        return q.replace(/^topics\//, '');
+      }
+    } catch (e) {}
+    return '';
+  }
+
+  function open(url) {
+    var p = String(url || '').replace(/^topics\//, '');
+    try {
+      if (window.parent && window.parent.navigate) { window.parent.navigate(p, { history: 'push' }); return; }
+    } catch (e) {}
+    window.top.location.href = 'index.htm?page=' + encodeURIComponent('topics/' + p);
+  }
+
+  function render() {
+    var data = read();
+    var box = document.getElementById('list');
+    box.textContent = '';
+    if (!data.marks.length) {
+      box.appendChild(el('div', 'nav-empty',
+        '还没有书签。<br>打开任意一篇文章后，点上面的「收藏当前页」。'));
+    }
+    data.marks.forEach(function (url) {
+      var item = el('div', 'bookmark-item');
+      var title = TITLES[url] || TITLES['topics/' + url] || decodeURIComponent(url);
+      var t = el('span', 'bk-title', title);
+      t.title = title;
+      t.addEventListener('click', function () { open(url); });
+      var del = el('button', null, '×');
+      del.type = 'button';
+      del.title = '移除书签';
+      del.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        var d = read();
+        save(d.state, d.marks.filter(function (u) { return u !== url; }));
+        render();
+      });
+      item.appendChild(t);
+      item.appendChild(del);
+      box.appendChild(item);
+    });
+    document.getElementById('status').textContent = data.marks.length + ' 个书签';
+  }
+
+  document.getElementById('addCurrent').addEventListener('click', function () {
+    var cur = currentPage();
+    if (!cur) return;
+    var d = read();
+    if (d.marks.indexOf(cur) < 0) { d.marks.push(cur); save(d.state, d.marks); }
+    render();
+  });
+
+  document.getElementById('clearAll').addEventListener('click', function () {
+    var d = read();
+    save(d.state, []);
+    render();
+  });
+
+  render();
+  </script>
+</body>
+</html>

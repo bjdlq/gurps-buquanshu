@@ -1,0 +1,644 @@
+/* ==========================================================================
+   正文样式（topics/*.html）
+   这个文件同时服务于两种场景：
+     1) 在 index.htm 的正文 iframe 里显示（外壳会把主题与字号写进 <html>）
+     2) 直接单独打开某一篇（此时靠 topic-prepaint.js 自己恢复主题与字号）
+   ========================================================================== */
+
+:root {
+  --topic-font-size: 20px;
+  --topic-bg: #ffffff;
+  --topic-text: #1f2328;
+  --topic-text-dim: #6a737d;
+  --topic-border: #e6e8eb;
+  --topic-heading: #111418;
+  --topic-accent: #2563eb;
+  --topic-code-bg: #f4f6f8;
+  --topic-quote-bg: #f8f9fb;
+  --topic-table-head: #eceff3;
+  --topic-mark-bg: #fde68a;
+  --topic-mark-current: #f59e0b;
+  --topic-book-red: #8f2f2e;      /* 原书标志性暗红，用于大标题与边栏框 */
+  --topic-title-band: #8f2f2e;
+  /* editor.css / 边栏组件按需读取（此前只在 fallback 里写死浅色 → 暗色下是米色） */
+  --topic-panel: #f6f3ec;
+  --topic-muted: #7d766b;
+  color-scheme: light;
+}
+
+html[data-theme="dark"] {
+  --topic-bg: #16181d;
+  --topic-text: #e3e6ea;
+  --topic-text-dim: #98a1ab;
+  --topic-border: #2b2f37;
+  --topic-heading: #f2f4f6;
+  --topic-accent: #6ea8fe;
+  --topic-code-bg: #1f2329;
+  --topic-quote-bg: #1b1e24;
+  --topic-table-head: #23272e;
+  --topic-mark-bg: #6b5518;
+  --topic-mark-current: #b7791f;
+  --topic-book-red: #b8544f;
+  --topic-title-band: #a33c39;
+  --topic-panel: #1f2329;
+  --topic-muted: #9aa3ad;
+  color-scheme: dark;
+}
+
+/* ---------------------------------------------------------------- 章节大标题 */
+
+/* 原书的一级小节标题是跨栏大字（还常印在红色色带上），这里做成带色带的横条 */
+h1.topic-title,
+h2 {
+  color: var(--topic-heading);
+}
+
+h1.topic-title {
+  font-size: 1.9em;
+  margin: 0 0 1.2em;
+  padding: 18px 22px;
+  color: #fff;
+  background: var(--topic-title-band);
+  border: 0;
+  border-radius: 4px;
+  letter-spacing: .04em;
+}
+
+h2 {
+  font-size: 1.55em;
+  margin: 2.4em 0 1em;
+  padding: 8px 0 8px 14px;
+  border-left: 5px solid var(--topic-book-red);
+  border-bottom: 0;
+  letter-spacing: .03em;
+}
+h3 { font-size: 1.18em; color: var(--topic-book-red); }
+html[data-theme="dark"] h3 { color: #d98a85; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--topic-bg);
+  color: var(--topic-text);
+}
+
+/* ⚠️ 正文字号的**基准放在 html 上**，body 用 1rem。
+   为什么必须这样：编辑器里的「字号」是要做成**绝对字号**的（Word 行为）——
+   `.fs-115` 用 rem 才有意义，否则 em 会和外层元素（p.bhead 1.15em、h3 1.2em…）
+   相乘，同一个选项在两种元素上永远不是一个大小，用户根本没法把两处调齐
+   （2026-09-23 实测报障：「怎么都没法恢复最开始的大小」）。
+   放在 html 上还有个好处：rem 的基准就是顶栏那根全局字号滑杆
+   （shell.js paintFrames 写的就是 --topic-font-size），全局缩放照旧生效。
+   ⚠️ 本文件**不要**用 rem 之外的相对单位去改字号，也不要再给 body 写死 px。 */
+html { font-size: var(--topic-font-size); }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei",
+               "PingFang SC", "Hiragino Sans GB", "Source Han Sans SC", sans-serif;
+  font-size: 1rem;
+  line-height: 1.74;
+  padding: 28px clamp(16px, 4vw, 56px) 96px;
+  overflow-wrap: break-word;
+}
+
+.topic {
+  max-width: 1160px;
+  margin: 0 auto;
+}
+
+/* ---------------------------------------------------------------- 标题 */
+
+h1, h2, h3, h4, h5, h6 {
+  color: var(--topic-heading);
+  line-height: 1.35;
+  font-weight: 700;
+  margin: 1.9em 0 .7em;
+  scroll-margin-top: 12px;
+}
+
+h1 { font-size: 1.72em; margin-top: 0; padding-bottom: .4em; border-bottom: 1px solid var(--topic-border); }
+/* ⚠️ h2 的装饰**只保留**上面那条「红色左边条」（本页 h2 已由 .topic 内 h2 规则定义）。
+   这里曾写过 border-bottom + padding-bottom，与上面同优先级靠后覆盖 →
+   红条和灰色下划线同时出现、两处标题规范打架（2026-10-06 修）。 */
+h2 { font-size: 1.48em; }
+h3 { font-size: 1.2em; }
+h4 { font-size: 1.06em; }
+h5, h6 { font-size: 1em; }
+
+p { margin: 1em 0; }
+
+/* 修正因子条目的「价值多样 / +50%/等级」小标签：
+   用户 2026-10-21 反馈「价值不要和小标题一个格式，字号小点，取消加粗」。 */
+.mod-value {
+  font-size: .85em;
+  font-weight: 400;
+  color: var(--topic-text-dim);
+}
+
+/* 编辑器里按出来的「空行」——一个显式的间隔块（Markdown 表达不了空段落）。
+   用户 2026-09-23：「让两个相对独立的部分隔开，空一行，保存后都没变化」。 */
+/* ⚠️ 必须用 min-height，不能写死 height：空白块里是可以被粘进内容的
+   （光标点在空行上直接粘贴），固定高度会让内容溢出、压住下面的字
+   —— 用户 2026-09-23 原话：「粘贴后后面的文字会重叠」。空着时仍然占一行。 */
+.hb-gap { min-height: 1.1em; height: auto; overflow: visible; }
+
+/* 编辑模式里给「选中的一段文字」单独设的字号（Word 式下拉）。
+   ⚠️ 用 **rem** 不用 em：rem 的基准是 html（= 顶栏那根全局字号滑杆），
+   所以同一个类在正文段落、p.bhead、h3 里都是**同一个大小** —— 这样才叫"字号"；
+   用 em 的话它会和外层元素的字号相乘，永远调不齐（2026-09-23 踩过）。
+   ⚠️ 这里是字号的唯一出处；md_conv.FS_CLASS_RE 只校验类名格式，
+   check.py 会核对正文里用到的 fs-NN 在这里真有定义。
+   2026-10-11 第三十一轮：改成**中文字号体系**，NN = pt×10（小四=12pt→fs-120）。
+   换算 1pt = 4/3px、正文基准 1rem = 20px → Npt = (N×4/3)/20 rem = N/15 rem。
+   小三 15pt = 20px = 1rem = 正文默认大小。旧百分比档（90/100/115/130/150）
+   已由迁移脚本换算到最近的中文字号（135/150/172/195/225）。 */
+.fs-90  { font-size: 6pt; }      /* 小五 */
+.fs-105 { font-size: 10.5pt; }   /* 五号 */
+.fs-120 { font-size: 12pt; }     /* 小四 */
+.fs-135 { font-size: 13.5pt; }   /* （旧 90% 迁移档，≈13.5pt） */
+.fs-150 { font-size: 15pt; }     /* 小三（=正文默认 20px） */
+.fs-160 { font-size: 16pt; }     /* 三号 */
+.fs-172 { font-size: 17.25pt; }  /* （旧 115% 迁移档，≈17.25pt） */
+.fs-180 { font-size: 18pt; }     /* 小二 */
+.fs-195 { font-size: 19.5pt; }   /* （旧 130% 迁移档，≈19.5pt） */
+.fs-220 { font-size: 22pt; }     /* 二号 */
+.fs-225 { font-size: 22.5pt; }   /* （旧 150% 迁移档，≈22.5pt） */
+.fs-240 { font-size: 24pt; }     /* 小一 */
+.fs-260 { font-size: 26pt; }     /* 一号 */
+
+/* 高亮（Word 的「突出显示」）：校对/翻译时标"这条我不确定"用。
+   和 fs-* 一样是 Markdown 表达不了的东西，靠内联 HTML 原样往返（见 md_conv）。 */
+.hl-yellow { background: #fff2a8; color: inherit; padding: 0 1px; border-radius: 2px; }
+.hl-green  { background: #c8f0c8; color: inherit; padding: 0 1px; border-radius: 2px; }
+.hl-red    { background: #ffd2cc; color: inherit; padding: 0 1px; border-radius: 2px; }
+html[data-theme="dark"] .hl-yellow { background: #6b5d1a; }
+html[data-theme="dark"] .hl-green  { background: #2f5c2f; }
+html[data-theme="dark"] .hl-red    { background: #6b2f2a; }
+
+/* 下划线：Word 有，Markdown 没有 → 内联 <u> 往返 */
+u { text-decoration: underline; text-underline-offset: 2px; }
+
+/* 选中文字后浮出的「⚑ 反馈问题」小按钮（feedback.js 插进正文页的）。
+   position:absolute 是刻意的：它跟着文档流滚动，不会飘在视口里。
+   公网、本地都出现 —— 公网走 /api/feedback，本地走 /__edit/feedback。 */
+.hb-fb-bubble {
+  position: absolute;
+  z-index: 45;
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1;
+  padding: 7px 10px;
+  border: 1px solid var(--topic-accent, #8e3b2f);
+  border-radius: 999px;
+  background: var(--topic-accent, #8e3b2f);
+  color: #fff;
+  cursor: pointer;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, .22);
+  white-space: nowrap;
+}
+.hb-fb-bubble:hover { filter: brightness(1.08); }
+@media print { .hb-fb-bubble { display: none !important; } }
+
+/* 构建期自动加的互链（「详见 xxx」「基本集第 N 页」）。
+   和用户手写的链接在视觉上区分开：点线下划线，鼠标悬停能看到它指的是哪儿。
+   用户要求「点过去要能返回」—— 返回浮条由 shell.js 负责，这里只管样式。 */
+a.hb-ref {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-decoration-color: var(--topic-accent, #8e3b2f);
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+a.hb-ref:hover { color: var(--topic-accent, #8e3b2f); text-decoration-style: solid; }
+
+/* 「一段里只有加粗」= 小标题：字号比正文大一号、前后各隔一行。
+   用户 2026-09-23：「加粗的小标题，前后要隔行（除非是第一行不需要）」
+   「字号可以比正文大一号，看着好看些」。class 由 build_site.postprocess 打上。
+   ⚠️ 相邻块的外边距会合并，所以上下值要给得比正文的 1em 明显大。 */
+p.bhead {
+  font-size: 1.15em;
+  margin: 2em 0 1.4em;
+  line-height: 1.5;
+  color: var(--topic-heading);
+}
+p.bhead:first-child { margin-top: 0; }
+.gbox p.bhead { margin: 1.5em 0 1em; }
+
+a { color: var(--topic-accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+strong { font-weight: 700; }
+
+hr {
+  border: 0;
+  border-top: 1px solid var(--topic-border);
+  margin: 2.2em 0;
+}
+
+/* ---------------------------------------------------------------- 列表 */
+
+ul, ol { padding-left: 1.6em; margin: .8em 0; }
+li { margin: .3em 0; }
+li > ul, li > ol { margin: .3em 0; }
+
+/* ---------------------------------------------------------------- 原书边栏框（八角形） */
+
+/* 原书用粗红描边的八角框包住"泛统知识""人物创建范例"这类边栏。
+   做法：外层用 clip-path 切出八角并填红，::after 内层再切一次八角填底色，
+   中间留出的 4px 就是那圈粗边框 —— 比直接画 border 更接近原版的八边形观感。 */
+.gbox {
+  --gbox-line: var(--topic-book-red);
+  --gbox-cut: 16px;
+  position: relative;
+  margin: 2em 0;
+  padding: calc(var(--gbox-cut) * .55) var(--gbox-cut);
+  background: var(--gbox-line);
+  clip-path: polygon(
+    var(--gbox-cut) 0, calc(100% - var(--gbox-cut)) 0, 100% var(--gbox-cut),
+    100% calc(100% - var(--gbox-cut)), calc(100% - var(--gbox-cut)) 100%,
+    var(--gbox-cut) 100%, 0 calc(100% - var(--gbox-cut)), 0 var(--gbox-cut));
+}
+
+.gbox::after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  background: var(--topic-bg);
+  clip-path: polygon(
+    calc(var(--gbox-cut) - 3px) 0, calc(100% - var(--gbox-cut) + 3px) 0,
+    100% calc(var(--gbox-cut) - 3px), 100% calc(100% - var(--gbox-cut) + 3px),
+    calc(100% - var(--gbox-cut) + 3px) 100%, calc(var(--gbox-cut) - 3px) 100%,
+    0 calc(100% - var(--gbox-cut) + 3px), 0 calc(var(--gbox-cut) - 3px));
+}
+
+.gbox > * {
+  position: relative;
+  z-index: 1;
+}
+
+.gbox > p:first-child { margin-top: 0; }
+.gbox > p:last-child { margin-bottom: 0; }
+
+.gbox .gbox-title {
+  margin: 0 0 .7em;
+  padding-bottom: .45em;
+  border-bottom: 1px solid color-mix(in srgb, var(--gbox-line) 32%, transparent);
+  color: var(--gbox-line);
+  font-size: 1.22em;
+  font-weight: 700;
+  text-align: center;
+  letter-spacing: .05em;
+  line-height: 1.45;
+}
+
+html[data-theme="dark"] .gbox .gbox-title { color: #d98a85; }
+
+.gbox p { margin: .7em 0; }
+.gbox table { width: 100%; border-collapse: collapse; margin: .9em 0; }
+
+/* 按边栏类型给一点可辨识的差异（原书都是一种红框，这里只微调标题装饰） */
+.gbox-example { --gbox-line: #a8452f; }
+.gbox-optional { --gbox-line: #7a4a8f; }
+html[data-theme="dark"] .gbox-example { --gbox-line: #c4684f; }
+html[data-theme="dark"] .gbox-optional { --gbox-line: #a887c0; }
+
+@media print {
+  .gbox { background: #8f2f2e; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .gbox::after { background: #fff; }
+}
+
+/* ---------------------------------------------------------------- 引用与代码 */
+
+blockquote {
+  margin: 1.1em 0;
+  padding: .7em 1.1em;
+  border-left: 4px solid var(--topic-accent);
+  background: var(--topic-quote-bg);
+  color: var(--topic-text-dim);
+  border-radius: 0 6px 6px 0;
+}
+
+blockquote p:first-child { margin-top: 0; }
+blockquote p:last-child { margin-bottom: 0; }
+
+code {
+  font-family: ui-monospace, SFMono-Regular, "Cascadia Mono", Consolas, monospace;
+  font-size: .9em;
+  padding: .16em .38em;
+  border-radius: 4px;
+  background: var(--topic-code-bg);
+}
+
+pre {
+  margin: 1.1em 0;
+  padding: 14px 16px;
+  border: 1px solid var(--topic-border);
+  border-radius: 8px;
+  background: var(--topic-code-bg);
+  overflow-x: auto;
+  line-height: 1.6;
+}
+
+pre code { padding: 0; background: transparent; font-size: .88em; }
+
+/* ---------------------------------------------------------------- 表格 */
+
+table {
+  border-collapse: collapse;
+  margin: 1.2em 0;
+  background: var(--topic-bg);
+  font-size: .95em;
+}
+
+th, td {
+  border: 1px solid var(--topic-border);
+  padding: 8px 12px;
+  /* 2026-10-13 用户两次点名：表格里的文本一律居中（表头与正文单元格统一） */
+  text-align: center;
+  vertical-align: middle;
+}
+
+th {
+  background: var(--topic-table-head);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--topic-table-head) 45%, transparent); }
+
+/* 数值单元格：等宽数字（居中口径下统一居中，不再右对齐） */
+td.num, th.num {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* 宽表格：外层容器横向滚动，表格本身保持自然宽度，绝不压缩列 */
+.table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  margin: 1.2em 0;
+  border-radius: 6px;
+}
+
+.table-scroll > table { margin: 0; }
+
+.table-scroll.is-wide { border: 1px solid var(--topic-border); }
+
+/* ⚠️ 这里**故意不加** `max-height` / `overflow-y`。
+   曾经写过 `.table-scroll { max-height: 72vh; overflow-y: auto; }`，结果每张长一点的
+   表格都多出一条竖向滚动条，用户 2026-09-24 明确反对：
+     「这部分倒是做了表格，但是为啥要加滚轮，老老实实全部展示不好吗」。
+   长表就让它整页滚（那是浏览器本来的滚动条），不要给表格套第二层。
+   横向滚动**保留** —— 手机上宽表格没有它就会被压扁成一列一字。
+   表头的 `position: sticky` 也随之取消：容器不再滚动，吸顶就没有意义了。 */
+
+/* ---------------------------------------------------------------- 图片 */
+
+img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+}
+
+img + em, figure > figcaption, em.caption {
+  display: block;
+  margin-top: .4em;
+  color: var(--topic-text-dim);
+  font-size: .88em;
+  font-style: normal;
+  text-align: center;
+}
+
+/* ---------------------------------------------------------------- 来源脚注 */
+
+.topic-source {
+  /* 上面现在是「上一页/下一页」，它的虚线就是来源区的分隔线 —— 收一点上边距，
+     免得正文与翻页之间空出一大块。 */
+  margin-top: 1.8em;
+  padding-top: 1em;
+  border-top: 1px dashed var(--topic-border);
+  color: var(--topic-text-dim);
+  font-size: .86em;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4em 1.2em;
+}
+
+.topic-source .source-label { font-weight: 600; }
+.topic-source .source-notes { flex-basis: 100%; color: var(--topic-text-dim); }
+
+.topic-source .draft-flag {
+  padding: 0 7px;
+  border: 1px solid color-mix(in srgb, var(--topic-mark-current) 55%, transparent);
+  border-radius: 9px;
+  color: color-mix(in srgb, var(--topic-mark-current) 78%, var(--topic-text));
+  font-size: .92em;
+  line-height: 1.6;
+}
+
+.topic-source .draft-flag.stub {
+  border-color: var(--topic-border);
+  color: var(--topic-text-dim);
+}
+
+/* 骨架条目：正文未填充时的占位块 */
+.topic-stub {
+  margin: 1.5em 0;
+  padding: 18px 20px;
+  border: 1px dashed var(--topic-border);
+  border-radius: 10px;
+  background: var(--topic-quote-bg);
+}
+
+.topic-stub .stub-title {
+  margin: 0 0 6px;
+  font-size: 1.02em;
+  font-weight: 600;
+  color: var(--topic-text-dim);
+}
+
+.topic-stub .stub-title::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: .55em;
+  border-radius: 50%;
+  background: var(--topic-mark-current);
+  vertical-align: 2px;
+}
+
+.topic-stub .stub-meta {
+  margin: 3px 0 0;
+  font-size: .88em;
+  color: var(--topic-text-dim);
+}
+
+/* ---------------------------------------------------------------- 搜索高亮 */
+
+mark[data-search-highlight="true"] {
+  background: var(--topic-mark-bg);
+  color: inherit;
+  padding: 0 2px;
+  border-radius: 3px;
+  font-weight: 500;
+}
+
+mark[data-search-highlight="current"] {
+  background: var(--topic-mark-current);
+  color: #111418;
+  outline: 2px solid color-mix(in srgb, var(--topic-mark-current) 55%, transparent);
+}
+
+#searchHighlightNavigator {
+  position: fixed;
+  top: 10px;
+  right: 14px;
+  z-index: 2147483647;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 7px;
+  border: 1px solid var(--topic-border);
+  border-radius: 8px;
+  background: var(--topic-bg);
+  color: var(--topic-text);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, .18);
+  font: 12px/1.2 -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+}
+
+#searchHighlightNavigator button {
+  border: 0;
+  border-radius: 5px;
+  padding: 4px 7px;
+  cursor: pointer;
+  background: var(--topic-code-bg);
+  color: var(--topic-accent);
+  font: inherit;
+}
+
+#searchHighlightNavigator button:hover:not(:disabled) { background: var(--topic-mark-bg); }
+#searchHighlightNavigator button:disabled { opacity: .45; cursor: default; }
+#searchHighlightNavigator .count { min-width: 42px; text-align: center; font-weight: 600; white-space: nowrap; }
+
+/* ---------------------------------------------------------------- 打印 */
+
+@media print {
+  :root { --topic-font-size: 12pt; }
+  html, body { background: #fff; color: #000; }
+  body { padding: 0; }
+  .topic { max-width: none; }
+  #searchHighlightNavigator { display: none !important; }
+  mark[data-search-highlight="true"], mark[data-search-highlight="current"] { background: transparent; outline: 0; }
+  .table-scroll { overflow: visible; border: 0; }
+  a { color: #000; text-decoration: underline; }
+  h1, h2 { border-bottom-color: #999; }
+}
+
+@media (max-width: 860px) {
+  body { padding: 18px 14px 72px; }
+}
+
+/* ---------------------------------------------------------------- 章级封面页的子节清单 */
+.topic-children {
+  margin: 18px 0 8px;
+  padding: 14px 18px;
+  border: 1px solid var(--topic-border);
+  border-radius: 10px;
+  background: var(--topic-quote-bg);
+}
+.topic-children .children-label {
+  margin: 0 0 8px;
+  font-weight: 600;
+  color: var(--topic-text-dim);
+  font-size: .92em;
+}
+.topic-children ul { margin: 0; padding-left: 1.2em; columns: 2; column-gap: 28px; }
+.topic-children li { margin: 3px 0; break-inside: avoid; }
+.topic-children a { color: var(--topic-accent); text-decoration: none; }
+.topic-children a:hover { text-decoration: underline; }
+
+/* ---------------------------------------------------------------- 上/下一页
+   位置：正文之后、来源/待核对/含小节之前（见 build_site.render_topic 的
+   `{body_html}{pager_html}{footer}`）。用户 2026-09-23 要求从页脚下面挪上来。 */
+.pager {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  /* 上面接正文 → 留 2.2em；下面接来源脚注，脚注自己有虚线 border-top 与 margin，
+     所以这里不再画重复的实线分隔，也不留大下边距。 */
+  margin: 2.2em 0 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.pager-cell {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 15px;
+  border: 1px solid var(--topic-border);
+  border-radius: 9px;
+  background: var(--topic-bg);
+  color: var(--topic-accent);
+  text-decoration: none;
+  font-size: .96em;
+  line-height: 1.35;
+}
+
+.pager-cell:hover { border-color: var(--topic-accent); background: var(--topic-quote-bg); }
+.pager-next { justify-content: flex-end; text-align: right; }
+.pager-arrow { font-size: 1.5em; line-height: 1; flex: 0 0 auto; }
+.pager-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.pager-disabled {
+  color: var(--topic-text-dim);
+  border-style: dashed;
+  cursor: default;
+}
+.pager-disabled:hover { border-color: var(--topic-border); background: var(--topic-bg); }
+
+@media (max-width: 560px) {
+  .pager { gap: 8px; }
+  .pager-cell { padding: 9px 10px; font-size: .9em; }
+  .pager-arrow { font-size: 1.3em; }
+}
+
+/* ---------------------------------------------------------------- 全局细节
+   2026-10-06 第二十四轮补：焦点可见性、减少动效、细滚动条。
+   都只做「兜底增强」，不改任何既有选择器的行为。 */
+
+/* 键盘用户必须看得见焦点；鼠标点击不画圈（:focus-visible 语义）。
+   ⚠️ 不要写成 `:focus { outline: none }`——那会把键盘导航也一起藏掉。 */
+:focus-visible {
+  outline: 2px solid var(--topic-accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* 精细滚动条（Windows 上默认过粗；Firefox 用 scrollbar-width 兜底） */
+* { scrollbar-width: thin; scrollbar-color: var(--topic-border) transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: var(--topic-border);
+  border-radius: 5px;
+  border: 2px solid var(--topic-bg);
+}
+::-webkit-scrollbar-thumb:hover { background: var(--topic-text-dim); }
+
+::selection { background: var(--topic-mark-bg); color: var(--topic-text); }

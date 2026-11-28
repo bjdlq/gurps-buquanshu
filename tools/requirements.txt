@@ -1,0 +1,19 @@
+# 不全书式文本集合工具链 —— Python 依赖
+# 安装：
+#   python -m pip install -r tools\requirements.txt
+
+# ---------- 必需 ----------
+pyyaml                 # front matter / categories.yml / site.yml 解析
+charset-normalizer     # 中文 txt 编码探测（GBK / GB18030 / BIG5 / UTF-16）
+
+# ---------- 按需（任务 A 提取器用）----------
+pymupdf                # PDF 文本层提取、页面分页标记、表格抽取、图片导出
+                       #   ⚠ 导入名是 `import pymupdf`；`import fitz` 已弃用会告警
+python-docx            # docx 的备用解析 + 内嵌图片导出
+pypandoc-binary        # 自带 pandoc 二进制，docx -> markdown 质量最好，无需单独装 pandoc
+
+# ---------- 按需（任务 C 构建器用）----------
+markdown-it-py         # Markdown -> HTML（需开启 tables / html 直通）
+mdit-py-plugins        # markdown-it 插件集
+beautifulsoup4         # 清洗 HTML、给宽表格包横向滚动容器
+lxml                   # BeautifulSoup 的高性能解析后端

@@ -1,0 +1,610 @@
+/* ==========================================================================
+   侧栏导航页样式（contents.htm / nav-index.htm / nav-bookmarks.htm / nav-search.htm）
+   ========================================================================== */
+
+/* ⚠️ 兜底，别删：`[hidden]` 只是浏览器默认样式表里的一条 display:none，
+   作者样式里的 display（flex/inline-flex/block）会把它盖掉。
+   本轮 `.trash-zone{display:flex}` 就盖掉了 `z.hidden = true`，
+   于是侧栏底部的「🗑 拖到这里删除」在阅读态也一直显示（2026-09-23）。 */
+[hidden] { display: none !important; }
+
+:root {
+  /* ⚠️ 目录树的字号一律用 rem：root font-size 由外壳的「目录与其他界面字体」
+     滑块写进 iframe（shell.js 的 paintFrames → style.fontSize），用 rem 才能跟着动。
+     以前这里写死 13px/13.5px，滑块对目录**完全无效**（实测）。
+     2026-09-29：站默认「目录 16px / 正文 20px」，这里的兜底跟着走。 */
+  font-size: 16px;
+  --nav-bg: #f7f8fa;
+  --nav-text: #1f2328;
+  --nav-text-dim: #656d76;
+  --nav-border: #e3e6ea;
+  --nav-hover: rgba(0, 0, 0, .05);
+  --nav-active: rgba(37, 99, 235, .12);
+  --nav-accent: #2563eb;
+  --nav-mark: #fde68a;
+  color-scheme: light;
+}
+
+html[data-theme="dark"] {
+  --nav-bg: #1b1e24;
+  --nav-text: #e3e6ea;
+  --nav-text-dim: #9aa3ad;
+  --nav-border: #2b2f37;
+  --nav-hover: rgba(255, 255, 255, .07);
+  --nav-active: rgba(110, 168, 254, .18);
+  --nav-accent: #6ea8fe;
+  --nav-mark: #6b5518;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+}
+
+body {
+  background: var(--nav-bg);
+  color: var(--nav-text);
+  font: 1rem/1.55 "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC",
+        -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+a { color: inherit; text-decoration: none; }
+
+.nav-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  padding: 8px 8px 6px;
+  background: var(--nav-bg);
+  border-bottom: 1px solid var(--nav-border);
+}
+
+.nav-toolbar input[type="search"],
+.nav-toolbar input[type="text"] {
+  width: 100%;
+  height: 30px;
+  padding: 0 9px;
+  border: 1px solid var(--nav-border);
+  border-radius: 14px;
+  background: var(--nav-bg);
+  color: var(--nav-text);
+  font: inherit;
+  font-size: 12.5px;
+  outline: none;
+}
+
+.nav-toolbar input:focus { border-color: var(--nav-accent); }
+
+.nav-toolbar-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: .82rem;
+  color: var(--nav-text-dim);
+}
+
+.nav-toolbar-row button {
+  border: 1px solid var(--nav-border);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--nav-text-dim);
+  font: inherit;
+  font-size: .82rem;
+  padding: 2px 7px;
+  cursor: pointer;
+}
+
+.nav-toolbar-row button:hover { color: var(--nav-accent); border-color: var(--nav-accent); }
+.nav-toolbar-row .spacer { flex: 1 1 auto; }
+
+/* 精确 / 模糊切换：连成一个小胶囊，选中态填色（和顶栏搜索框里那个是同一套语义） */
+.search-mode {
+  display: inline-flex;
+  flex: 0 0 auto;
+  border: 1px solid var(--nav-border);
+  border-radius: 11px;
+  overflow: hidden;
+}
+.search-mode-btn {
+  border: 0 !important;
+  border-radius: 0 !important;
+  padding: 3px 8px !important;
+  background: transparent;
+  color: var(--nav-text-dim);
+}
+.search-mode-btn.on {
+  background: var(--nav-accent);
+  color: #fff !important;
+  font-weight: 600;
+}
+
+.nav-empty {
+  padding: 24px 14px;
+  color: var(--nav-text-dim);
+  font-size: 12.5px;
+  line-height: 1.8;
+  text-align: center;
+}
+
+/* ---------------------------------------------------------------- 目录树
+   对齐 5e 不全书（https://5echm.kagangtuya.top/index.htm）：
+     · 所有层级**同色同字重**（不再「有下级=黑粗、无下级=灰」）
+     · 行高 ≥32px、字号跟随「目录与其他界面字体」滑块（rem）
+     · 三角尖是独立的 30×30 热区，视觉上比正文粗一号
+     · 叶子带一个页面图标，和文件夹一眼能分开
+   ---------------------------------------------------------------------- */
+
+.tree { padding: 6px 6px 24px; }
+
+.tree ul { list-style: none; margin: 0; padding: 0; }
+
+.tree > ul { padding-left: 0; }
+
+.tree li { margin: 0; }
+
+.tree .folder > ul { padding-left: 14px; display: block; }
+.tree .folder.collapsed > ul { display: none; }
+
+.node {
+  display: flex;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  min-height: 32px;
+  padding: 5px 7px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--nav-text);
+  font: inherit;
+  font-size: 1em;
+  text-align: left;
+  cursor: pointer;
+}
+
+.node:hover { background: var(--nav-hover); }
+
+/* 5e 不全书式：三角钮做成 30×30 的独立热区，与标题分开，手机上不再误触。
+   **只有这个热区会展开/收起**，点标题其余地方一律跳页。 */
+.node .caret-btn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  margin: -4px 0 -4px -4px;
+  border-radius: 7px;
+  cursor: pointer;
+  color: var(--nav-text-dim);
+}
+.node .caret-btn:hover { background: var(--nav-hover); color: var(--nav-text); }
+
+/* 三角尖：用 CSS 边框画（和 5e 同构），比 SVG 细线粗一倍、大一圈 */
+.node .caret {
+  flex: 0 0 auto;
+  width: 9px;
+  height: 9px;
+  border-right: 2.4px solid currentColor;
+  border-bottom: 2.4px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform .14s ease;
+}
+
+.folder.collapsed > .node .caret { transform: translateX(-2px) rotate(-45deg); }
+
+.node .label {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 3px 0 2px;
+  overflow-wrap: anywhere;
+}
+
+/* ⚠️ 这里**故意不给文件夹加粗/换色**：所有层级统一，只有当前条目高亮。
+   （以前 .folder 是黑色 600、.leaf 是灰色 400，看起来像两套字体。） */
+.leaf > .node .label { color: inherit; }
+
+/* 叶子/无子级节点前的图标：**一页纸**（带折角），和文件夹的三角一眼分开。
+   用户 2026-09-23：「无下拉分级的目录标题前面的矩形看不出是啥…看看能不能改成一页纸的样子」。
+   实现：`mask` + `background: currentColor` —— 图标颜色跟随主题（浅色深色都自动对），
+   尺寸仍是 11×13，但占位做成与 `.caret-btn` 完全相同的 30×30（含同样的 -4px 负边距），
+   这样叶子的标签起点与文件夹**严格对齐**（以前差 3px）。
+   原来的写法是 `content:""` + 1.3px 边框 = 一个空心矩形，没有任何"纸"的语义。 */
+.leaf > .node::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  margin: -4px 0 -4px -4px;
+  background: var(--nav-text-dim);
+  opacity: .85;
+  -webkit-mask: url("data:image/svg+xml;charset=utf-8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 26'><path d='M3 2h11l5 5v17H3z' fill='none' stroke='white' stroke-width='2' stroke-linejoin='round'/><path d='M14 2v5h5' fill='none' stroke='white' stroke-width='2' stroke-linejoin='round'/></svg>") no-repeat 9.5px center / 11px 13px;
+          mask: url("data:image/svg+xml;charset=utf-8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 26'><path d='M3 2h11l5 5v17H3z' fill='none' stroke='white' stroke-width='2' stroke-linejoin='round'/><path d='M14 2v5h5' fill='none' stroke='white' stroke-width='2' stroke-linejoin='round'/></svg>") no-repeat 9.5px center / 11px 13px;
+}
+
+/* 自动生成的节点页（构建时补的「下级页面」）：**没有折角的空白页 + 更淡**，
+   提示「这不是正文，只是下级页面索引」。
+   （旧注释写着「画成虚线」但代码从没实现过，这条注释 2026-09-23 一并订正。） */
+.leaf > .node[data-auto="1"]::before {
+  opacity: .45;
+  -webkit-mask-image: url("data:image/svg+xml;charset=utf-8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 26'><path d='M3 2h16v22H3z' fill='none' stroke='white' stroke-width='2' stroke-linejoin='round'/></svg>");
+          mask-image: url("data:image/svg+xml;charset=utf-8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 26'><path d='M3 2h16v22H3z' fill='none' stroke='white' stroke-width='2' stroke-linejoin='round'/></svg>");
+}
+.folder > .node[data-auto="1"] .label { opacity: 1; }
+
+.folder > .node .folder-link {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+  border-radius: 5px;
+}
+/* ⚠️ 这里**不放 hover 变色/下划线**：有下级的标题悬停时变蓝+下划线，
+   跟叶子（只变行背景）看着是两套东西，用户 2026-09-23 明确要求「和无下级分层一样，
+   点击字体才变蓝提示当前位置」。蓝色高亮只由 `.node.current`（下面那条）在
+   **导航到该条目之后**出现，不做悬停预览。 */
+
+.node.current,
+.folder > .node[data-url].current,
+.leaf > .node.current {
+  background: var(--nav-active);
+  color: var(--nav-accent);
+  font-weight: 600;
+}
+.node.current .label,
+.folder > .node[data-url].current .label,
+.leaf > .node.current .label { color: var(--nav-accent); }
+
+.node mark, .result mark { background: var(--nav-mark); color: inherit; border-radius: 2px; padding: 0 1px; }
+
+/* 分隔条：顶层分组之间的纯装饰标签（如「——核心规则——」「——4E扩展——」）。
+   ⚠️ **不要画横线**：标注栏本身已经起分隔作用，再加 border-top 显得脏
+   （用户明确要求删掉，且以后也不要出现）。 */
+.tree li.separator {
+  pointer-events: none;
+  user-select: none;
+  list-style: none;
+  margin: 12px 0 2px;
+  padding: 0 6px;
+  border: 0;
+}
+
+.tree .separator .sep-label {
+  display: block;
+  /* 分隔条按「比标题大一号」处理：导航标题是 1em，这里 1.15em；
+     一律用 rem/em，写死 px 会让「目录与其他界面字体」滑块失效。 */
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: .06em;
+  /* 与标题同色（黑色 / 深色主题下浅色），不再用灰 + 半透明 ——
+     「字体太小、灰色也不起眼」是用户 2026-09-23 的原话。 */
+  color: var(--nav-text);
+  opacity: 1;
+  text-align: center;
+}
+
+/* ---------------------------------------------------------------- 拖动改层级
+   Word 式：把目录里的一级拖到别处，它下面所有分级一起跟着走。
+   落点按指针在行内的位置分三段：前 / 后 / 成为子级。 */
+.tree li.dragging > .node { opacity: .45; }
+.tree li.drop-before > .node { box-shadow: inset 0 2px 0 0 var(--nav-accent); }
+.tree li.drop-after > .node { box-shadow: inset 0 -2px 0 0 var(--nav-accent); }
+.tree li.drop-into > .node {
+  background: var(--nav-active);
+  outline: 2px dashed var(--nav-accent);
+  outline-offset: -2px;
+}
+
+/* ---------------------------------------------------------------- 编辑模式 */
+
+/* 编辑模式下目录树右侧留出一条滚动条空间，并给「待保存」的节点打一个记号：
+   它们是**只在浏览器里**改过的（还没落盘），刷新就没了，必须一眼能认出来。 */
+body.hb-editmode { padding-bottom: 46px; }
+body.hb-editmode .tree li.hb-pending > .node > .label { opacity: .75; font-style: italic; }
+body.hb-editmode .tree li.hb-pending > .node > .label::after {
+  content: " ·待保存";
+  font-size: 10px;
+  color: #b45309;
+  font-style: normal;
+}
+
+/* 垃圾箱：编辑模式下浮在侧栏底部，把目录里的任意一级拖上来松手就删。
+   position:fixed 是刻意的 —— 侧栏是可滚动的，跟着滚就永远找不到它。 */
+.trash-zone {
+  position: fixed;
+  left: 0;
+  bottom: 0;
+  width: var(--sidebar-width, 285px);
+  height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: color-mix(in srgb, #b45309 12%, var(--nav-bg, #fff));
+  border-top: 1px dashed #b45309;
+  color: #b45309;
+  font-size: 13px;
+  z-index: 40;
+  transition: background .12s ease, color .12s ease;
+}
+.trash-zone.on {
+  background: #b45309;
+  color: #fff;
+  border-top-style: solid;
+}
+.trash-zone .trash-icon { font-size: 15px; }
+
+/* 「回收站」按钮：贴在垃圾箱上沿。删掉的东西进 work/trash，
+   之前界面上没有入口能把它们放回去（2026-09-24 事故后补的）。 */
+.trash-open {
+  position: fixed;
+  left: 0;
+  bottom: 46px;
+  width: var(--sidebar-width, 285px);
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: color-mix(in srgb, #6b7280 10%, var(--nav-bg, #fff));
+  border-top: 1px solid var(--nav-border, #c9c2b6);
+  color: var(--nav-text-dim, #6b7280);
+  font-size: 12.5px;
+  cursor: pointer;
+  z-index: 40;
+}
+.trash-open:hover { background: var(--nav-mark-bg, #e8e0d0); color: inherit; }
+
+/* 回收站对话框里的列表 */
+.ctx-list { max-height: 46vh; overflow-y: auto; margin: 0 0 10px; }
+.ctx-trash-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 6px 2px; border-bottom: 1px solid var(--nav-border, #c9c2b6);
+}
+.ctx-trash-row:last-child { border-bottom: 0; }
+.ctx-trash-info { flex: 1; min-width: 0; }
+.ctx-trash-title { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ctx-trash-meta { font-size: 11.5px; color: var(--nav-text-dim, #6b7280); margin-top: 2px; }
+
+.ctx-note { margin: 0 0 10px; font-size: 12.5px; color: var(--nav-text-dim, #6b7280); line-height: 1.5; }
+.ctx-btn.ctx-danger { color: #a03327; border-color: #d7b0aa; }
+.ctx-btn.ctx-danger:hover { background: #f7e6e3; }
+
+/* ---------------------------------------------------------------- 搜索结果 / 索引 / 书签 */
+
+.list { padding: 6px 8px 24px; }
+
+.result {
+  display: block;
+  padding: 8px 9px;
+  margin-bottom: 6px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.result:hover { background: var(--nav-hover); border-color: var(--nav-border); }
+
+/* ⚠️ 列表内容的字号一律 rem（root font-size = 外壳「目录与其他界面字体」滑块写进来的值）：
+   写死 px 会让滑块对这些文字完全无效 —— 2026-10-06 修复（同本文件头部注释）。 */
+.result .r-title {
+  font-weight: 600;
+  font-size: .8125rem;
+  margin-bottom: 2px;
+  color: var(--nav-text);
+}
+
+.result .r-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.result .r-title-row .r-title {
+  margin-bottom: 0;
+}
+
+.result .r-exact {
+  display: inline-block;
+  margin-left: 0;
+  padding: 0 5px;
+  border-radius: 8px;
+  background: var(--nav-mark);
+  color: var(--nav-text);
+  font-size: .66rem;
+  font-weight: 400;
+  vertical-align: 1px;
+}
+
+.result .r-path {
+  font-size: .72rem;
+  color: var(--nav-text-dim);
+  margin-bottom: 4px;
+}
+
+.result .r-snippet {
+  font-size: .75rem;
+  line-height: 1.65;
+  color: var(--nav-text-dim);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.index-group { margin-bottom: 12px; }
+
+.index-group > h3 {
+  margin: 10px 0 5px;
+  font-size: .78rem;
+  color: var(--nav-text-dim);
+  font-weight: 700;
+  letter-spacing: .5px;
+}
+
+.index-entry {
+  display: block;
+  padding: 3px 7px;
+  border-radius: 5px;
+  font-size: .8rem;
+  color: var(--nav-text-dim);
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.index-entry:hover { background: var(--nav-hover); color: var(--nav-accent); }
+
+.bookmark-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 7px;
+  border-radius: 6px;
+}
+
+.bookmark-item:hover { background: var(--nav-hover); }
+
+.bookmark-item .bk-title { flex: 1 1 auto; min-width: 0; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; font-size: .8rem; cursor: pointer; }
+
+.bookmark-item button {
+  border: 0;
+  background: transparent;
+  color: var(--nav-text-dim);
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+
+.bookmark-item button:hover { color: #d9534f; background: var(--nav-hover); }
+
+
+/* ================================================================ 结构管理 */
+
+.ctx-menu {
+  position: fixed;
+  z-index: 999;
+  min-width: 208px;
+  padding: 4px;
+  border: 1px solid var(--nav-border, #c9c2b6);
+  border-radius: 9px;
+  background: var(--nav-panel, #f6f3ec);
+  box-shadow: 0 8px 26px rgba(0, 0, 0, .22);
+  display: flex;
+  flex-direction: column;
+}
+
+.ctx-item {
+  padding: 6px 11px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--nav-text, #222);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ctx-item:hover { background: var(--nav-mark-bg, #e8e0d0); }
+.ctx-danger { color: #a03327; }
+.ctx-sep { height: 1px; margin: 4px 6px; background: var(--nav-border, #c9c2b6); }
+
+.ctx-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 998;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(20, 18, 15, .4);
+}
+
+.ctx-dialog {
+  width: min(420px, 90vw);
+  padding: 14px 16px;
+  border: 1px solid var(--nav-border, #c9c2b6);
+  border-radius: 10px;
+  background: var(--nav-panel, #f6f3ec);
+  color: var(--nav-text, #222);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .3);
+}
+
+.ctx-dialog h3 { margin: 0 0 10px; font-size: 14.5px; }
+
+.ctx-select {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--nav-border, #c9c2b6);
+  border-radius: 6px;
+  background: var(--nav-bg, #fff);
+  color: var(--nav-text, #222);
+  font: inherit;
+  font-size: 13px;
+  margin-bottom: 12px;
+}
+
+.ctx-row { display: flex; gap: 8px; justify-content: flex-end; }
+
+.ctx-btn {
+  padding: 5px 14px;
+  border: 1px solid var(--nav-border, #c9c2b6);
+  border-radius: 6px;
+  background: var(--nav-bg, #fff);
+  color: var(--nav-text, #222);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.ctx-btn:hover { background: var(--nav-mark-bg, #e8e0d0); }
+.ctx-ok { background: var(--nav-accent, #8e3b2f); border-color: var(--nav-accent, #8e3b2f); color: #fff; }
+
+.ctx-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 22px;
+  transform: translate(-50%, 14px);
+  z-index: 1000;
+  padding: 8px 15px;
+  border-radius: 8px;
+  background: #2c2a27;
+  color: #f7f4ee;
+  font-size: 13px;
+  opacity: 0;
+  pointer-events: none;
+  transition: all .25s ease;
+}
+
+.ctx-toast.on { opacity: 1; transform: translate(-50%, 0); }
+.ctx-toast-bad { background: #8e3b2f; }
+
+/* ---------------------------------------------------------------- 全局细节
+   2026-10-06 第二十四轮补：焦点可见性 + 减少动效（同 topic.css 口径）。 */
+
+:focus-visible {
+  outline: 2px solid var(--nav-accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

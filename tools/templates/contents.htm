@@ -1,0 +1,1310 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>目录</title>
+<script>
+(function () {
+  try {
+    var raw = localStorage.getItem('{{STORAGE_PREFIX}}state');
+    var s = raw ? JSON.parse(raw) : {};
+    var mode = s.theme || '{{DEFAULT_THEME}}';
+    var dark = mode === 'dark' || (mode === 'system' && window.matchMedia &&
+      window.matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    if (s.fontUi) document.documentElement.style.fontSize = s.fontUi + 'px';
+  } catch (e) {}
+})();
+</script>
+<link rel="stylesheet" href="assets/nav.css">
+</head>
+<body>
+  <div class="nav-toolbar">
+    <input id="filter" type="search" placeholder="筛选目录（章名/节名都行）…" autocomplete="off" aria-label="筛选目录">
+    <div class="nav-toolbar-row">
+      <button id="expandAll" type="button">展开全部</button>
+      <button id="collapseAll" type="button">全部收起</button>
+      <span class="spacer"></span>
+      <span id="countLabel"></span>
+    </div>
+  </div>
+  <div class="tree" id="tree"></div>
+
+  <script>
+  var TREE = {{TREE_JSON}};
+  var CURRENT = '';
+
+  /* 目录树的两个**数据侧**索引（完全不碰 DOM）：
+     · TREE_TOTAL —— 可导航**内容**条目总数（构建时自动补的节点页不计入，
+       免得「N 条」这个数字随导航壳漂移）；计数标签用；
+     · CHAIN      —— url → [顶层…目标] 的节点链，导航到某篇时只建这一条路径。
+     以前这两件事都靠遍历 DOM 取，于是必须先 flushBuild() 把 3591 个 li 全建出来，
+     懒渲染等于没做（实测每次打开站都建满）。 */
+  var TREE_TOTAL = 0, CHAIN = Object.create(null);
+  (function indexTree(list, prefix) {
+    (list || []).forEach(function (n) {
+      if (n.sep !== undefined) return;
+      var here = prefix.concat([n]);
+      if (n.u) {
+        if (!n.auto) TREE_TOTAL++;
+        CHAIN[String(n.u).replace(/^topics\//, '')] = here;
+      }
+      if (n.d) indexTree(n.d, here);
+    });
+  })(TREE, []);
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined && text !== null) e.textContent = text;
+    return e;
+  }
+
+  /* 三角尖用 CSS 边框画（nav.css 的 .caret）：比 SVG 细线粗一倍、大一圈，
+     与 5e 不全书的箭头观感一致。 */
+  function caretEl() {
+    return el('span', 'caret');
+  }
+
+  function open(page, ev) {
+    if (ev) ev.preventDefault();
+    /* ⚠️ 站点页面从 .html 改成了 .htm（Cloudflare Pages 对存在的 .html 会 308，
+       而且中文 Location 是乱码 → 会把首页外壳塞进正文区，详见 build_site.py 的
+       TOPIC_EXT 注释）。父窗口的 canonicalTopicPath 也会归一化，这里再兜一层。 */
+    var p = String(page || '').replace(/^topics\//, '').replace(/\.html$/i, '.htm');
+    try {
+      if (window.parent && window.parent.navigate) {
+        window.parent.navigate(p, { history: 'push' });
+        return;
+      }
+    } catch (e) {}
+    window.top.location.href = 'index.htm?page=' + encodeURIComponent('topics/' + p);
+  }
+
+  /* 标签写入：命中筛选时把关键词包进 <mark> */
+  function setLabel(labelEl, text, word) {
+    labelEl.textContent = '';
+    if (!word) { labelEl.textContent = text; return; }
+    var lower = text.toLowerCase();
+    var word2 = word.toLowerCase();
+    var from = 0, at;
+    while ((at = lower.indexOf(word2, from)) >= 0) {
+      if (at > from) labelEl.appendChild(document.createTextNode(text.slice(from, at)));
+      var mk = document.createElement('mark');
+      mk.textContent = text.slice(at, at + word.length);
+      labelEl.appendChild(mk);
+      from = at + word.length;
+    }
+    if (from < text.length) labelEl.appendChild(document.createTextNode(text.slice(from)));
+  }
+
+  function buildLeaf(node) {
+    var li = el('li', 'leaf');
+    var btn = el('button', 'node');
+    btn.type = 'button';
+    /* ⚠️ 标题取 `t`，但**兜底**要用 `n`：有页面、没有下级的「层级页」
+       （构建侧打了 p:1 标记，如《克苏鲁朋克》的 引言/索引）只有 n。
+       上一版直接写 node.t，漏了兜底时标签会是空的。 */
+    var full = node.t || node.n || '';
+    /* 目录里显示的短标签（项目规范.md §3.4）：中文+英文的标题**只显示中文**，
+       免得目录被英文拖长。`lbl` 是构建侧算好的；没有就退回完整标题。
+       ⚠️ `data-text` 也一起换成短标签 —— 筛选与编辑器重命名都读它，
+       只用它渲染而 data-text 还是长的，会出现「看得短、搜得长」的不一致。 */
+    var label = node.lbl || full;
+    btn.title = full;
+    btn.setAttribute('data-url', node.u);
+    btn.setAttribute('data-text', label);
+    if (node.id) btn.setAttribute('data-id', node.id);
+    if (node.cat) btn.setAttribute('data-cat', node.cat);
+    /* 它自己是一层（有页面、没有下级）：**只是不画三角**，右键仍要给层级菜单
+       （新建子层级 / 重命名此层级 / 删除此层级）。见 项目规范.md §2.1。 */
+    if (node.p) btn.setAttribute('data-leafnode', '1');
+    btn.appendChild(el('span', 'label', label));
+    btn.addEventListener('click', function (ev) { open(node.u, ev); });
+    li.appendChild(btn);
+    /* ⚠️ 叶子也要记回数据节点：buildAlongPath 靠 li.__node === chain[i] 认人，
+       漏了这一步「导航到某篇时只建这一条路径」就永远匹配不上（实测返回 null）。
+       文件夹那边（buildFolder）本来就有这行。 */
+    li.__node = node;
+    makeDraggable(li);            // 拖动改层级（Word 式，整棵子树跟着走）
+    return li;
+  }
+
+  /* 分隔条：纯装饰标签，没有页面也没有子节点，点击/筛选/高亮都不参与。
+     pointer-events:none 在 CSS 里兜底，这里连事件都不绑。 */
+  function buildSeparator(node) {
+    var li = el('li', 'separator');
+    li.setAttribute('data-text', node.sep);
+    li.appendChild(el('span', 'sep-label', node.sep));
+    return li;
+  }
+
+  /* 节点的统一分发：分隔条 → 文件夹 → 叶子。
+     ⚠️ **判据必须看「子项数量」，不能看 `d` 这个 key 在不在**：
+        `[]` 在 JS 里是 truthy，`node.d ? …` 会把「有页面但没有下级」的条目
+        当成文件夹，画一个永远展不开的三角（2026-09-30 实测全站 24 个，
+        用户已经报过很多次）。见 项目规范.md §2.1。 */
+  function hasKids(node) {
+    return !!(node && node.d && node.d.length);
+  }
+
+  function buildNode(node) {
+    if (node.sep !== undefined) return buildSeparator(node);
+    return hasKids(node) ? buildFolder(node) : buildLeaf(node);
+  }
+
+  function buildFolder(node) {
+    var li = el('li', 'folder');
+    li.classList.add('collapsed');
+    var btn = el('button', 'node');
+    btn.type = 'button';
+    btn.setAttribute('aria-expanded', 'false');
+    /* ⚠️ `data-text` **不在这里**写：目录树显示的是短标签（`node.lbl`，规范 §3.4），
+       在下面统一设置，免得这里写长、那里写短。 */
+    if (node.id) btn.setAttribute('data-id', node.id);
+    if (node.cat) btn.setAttribute('data-cat', node.cat);
+    /* 构建时自动补的「下级页面」节点（没有真实条目可编辑） */
+    if (node.auto) btn.setAttribute('data-auto', '1');
+
+    /* 5e 不全书式两热区：**只有三角钮**负责展开/收起；标题（连同整行其余地方）
+       一律跳页。用户明确要求过「点击其余地方都是查看该页面的文本」，所以这里
+       不能再让整行去做展开。 */
+    var caretBtn = el('span', 'caret-btn');
+    caretBtn.setAttribute('role', 'button');
+    caretBtn.setAttribute('tabindex', '0');
+    caretBtn.setAttribute('aria-label', '展开或收起');
+    caretBtn.appendChild(caretEl());
+    caretBtn.addEventListener('click', function (ev) {
+      ev.preventDefault(); ev.stopPropagation();
+      if (!li.__built) buildChildren(li);
+      var collapsed = li.classList.toggle('collapsed');
+      btn.setAttribute('aria-expanded', String(!collapsed));
+    });
+    caretBtn.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); caretBtn.click(); }
+    });
+    btn.appendChild(caretBtn);
+
+    /* 目录里显示的短标签（项目规范.md §3.4）：中文+英文的标题**只显示中文**。
+       ⚠️ `data-text` 也换成短标签：筛选、编辑器重命名、`catOfLi` 都读它；
+       只换渲染不换 data-text 会出现「看得短、搜得长」的不一致。
+       完整标题保留在 `btn.title`（悬停可见）。 */
+    var shown = node.lbl || node.n;
+    var label = el('span', 'label', shown);
+    btn.setAttribute('data-text', shown);
+    if (node.u) {
+      btn.title = node.t || node.n;
+      btn.setAttribute('data-url', node.u);
+      var a = document.createElement('a');
+      a.href = '#';
+      a.className = 'folder-link';
+      a.appendChild(label);
+      a.addEventListener('click', function (ev) {
+        ev.preventDefault(); ev.stopPropagation();
+        open(node.u, ev);
+      });
+      btn.appendChild(a);
+    } else {
+      btn.appendChild(label);
+    }
+    li.appendChild(btn);
+
+    var ul = document.createElement('ul');
+    li.appendChild(ul);
+    /* ⚠️ 子节点**不在这里建**：3600 多个节点一次建完，手机上要白屏 1-3 秒。
+       只记下数据，等 stepBuild() 分帧慢慢填（见 buildChildren）。 */
+    li.__node = node;
+    li.__ul = ul;
+
+    /* 整行点击：有页面就跳页（5e 行为）；没有页面（理论上是构建漏补的节点）
+       才退回展开/收起，保证不会点了没反应。 */
+    btn.addEventListener('click', function () {
+      if (node.u) { open(node.u); return; }
+      if (!li.__built) buildChildren(li);
+      var collapsed = li.classList.toggle('collapsed');
+      btn.setAttribute('aria-expanded', String(!collapsed));
+    });
+    makeDraggable(li);            // 拖动改层级（Word 式，整棵子树跟着走）
+    return li;
+  }
+
+  /* ---------------------------------------------------------------- 分批构建
+     目录树 3639 个节点，一次性 insert 在手机上会卡住主线程（实测中低端机
+     1-3 秒白屏）。做法：首屏只建顶层那十几个，剩下的按「每个文件夹一帧、
+     每帧最多 24ms」补建。用户主动筛选/展开全部时再 flushBuild() 一次建完。 */
+  var BUILD = { queue: [], timer: 0, done: false };
+
+  function buildChildren(li) {
+    if (!li || li.__built) return;
+    var n = li.__node;
+    if (n && n.d && n.d.length) {
+      var frag = document.createDocumentFragment();
+      n.d.forEach(function (c) {
+        var kid = buildNode(c);
+        frag.appendChild(kid);
+        if (kid.classList.contains('folder')) BUILD.queue.push(kid);
+      });
+      li.__ul.appendChild(frag);
+    }
+    li.__built = true;
+  }
+
+  /** 只把通往某个条目那条路径上的层建出来（顶层→…→目标的父级），其余分支不碰。
+      返回目标的 li（目标自身是文件夹时**不**建它的子级），找不到返回 null。 */
+  function buildAlongPath(key) {
+    var chain = CHAIN[key];
+    var rootUl = document.querySelector('#tree > ul');
+    if (!chain || !rootUl) return null;
+    var idx = (TREE || []).indexOf(chain[0]);
+    if (idx < 0) return null;
+    var li = rootUl.children[idx];
+    if (!li) return null;
+    for (var i = 1; i < chain.length; i++) {
+      buildChildren(li);                     // 幂等：li.__built 把关
+      var kids = li.__ul ? li.__ul.children : [];
+      var next = null;
+      for (var k = 0; k < kids.length; k++) {
+        if (kids[k].__node === chain[i]) { next = kids[k]; break; }
+      }
+      if (!next) return null;
+      li = next;
+    }
+    return li;
+  }
+
+  function stepBuild() {
+    var t0 = Date.now();
+    while (BUILD.queue.length && Date.now() - t0 < 24) {
+      buildChildren(BUILD.queue.shift());
+    }
+    if (BUILD.queue.length) {
+      BUILD.timer = setTimeout(stepBuild, 0);
+    } else {
+      BUILD.done = true;
+      updateCount();
+      if (CURRENT) window.webhelpSetCurrent(CURRENT, false);
+    }
+  }
+
+  /** 需要完整 DOM 的操作（筛选、展开/收起全部、定位当前项）前调用。 */
+  function flushBuild() {
+    if (BUILD.done) return;
+    if (BUILD.timer) { clearTimeout(BUILD.timer); BUILD.timer = 0; }
+    BUILD.queue = [];
+    /* ⚠️ 不能只靠 BUILD.queue：懒渲染下队列里只有「点开过的」分支，
+       筛选/展开全部必须从根往下逐层补齐，否则没建到的分支不会被筛到。 */
+    var stack = Array.prototype.slice.call(document.querySelectorAll('#tree > ul > li'));
+    while (stack.length) {
+      var li = stack.shift();
+      if (!li || !li.classList.contains('folder') || !li.__node) continue;
+      buildChildren(li);
+      if (li.__ul) {
+        Array.prototype.slice.call(li.__ul.children).forEach(function (k) {
+          if (k.classList.contains('folder')) stack.push(k);
+        });
+      }
+    }
+    BUILD.done = true;
+    updateCount();
+  }
+
+  function allLeaves() { return Array.prototype.slice.call(document.querySelectorAll('.leaf .node')); }
+  function allFolders() { return Array.prototype.slice.call(document.querySelectorAll('.tree .folder')); }
+  /* 带页面的文件夹节点也算可高亮/可打开的节点 */
+  function allNodes() {
+    return Array.prototype.slice.call(
+      document.querySelectorAll('.leaf .node, .folder > .node[data-url]'));
+  }
+  function labelOf(nodeBtn) { return nodeBtn.querySelector('.label'); }
+  /* 传入 .folder 的 li，返回它外层的 .folder（没有则 null） */
+  function parentFolder(li) {
+    var up = li.parentElement ? li.parentElement.closest('.folder') : null;
+    return up || null;
+  }
+
+  function render() {
+    var root = document.getElementById('tree');
+    root.textContent = '';
+    var ul = document.createElement('ul');
+    (TREE || []).forEach(function (n) { ul.appendChild(buildNode(n)); });
+    root.appendChild(ul);
+    /* 首屏**只建顶层**这十几个节点，下层一律「用到才建」：
+         · 点开某个文件夹        → buildChildren(li)（见点击处理）
+         · 筛选 / 展开全部 / 收起全部 → flushBuild() 一次补齐
+         · 导航到某篇            → buildAlongPath() 只建那一条路径
+       —— 手机上打开的 DOM 从 3591 个 li 降到 12 个。 */
+    BUILD.queue = [];
+    BUILD.done = false;
+    updateCount();
+    /* 首次渲染只高亮当前条目，不动展开状态（默认全收起） */
+    if (CURRENT) window.webhelpSetCurrent(CURRENT, false);
+  }
+
+  function updateCount(shown) {
+    var total = TREE_TOTAL || allLeaves().length;
+    document.getElementById('countLabel').textContent =
+      (shown === undefined || shown === total) ? (total + ' 条') : (shown + ' / ' + total + ' 条');
+  }
+
+  /* ---------------- 筛选 ----------------
+     规则：叶子可见 = 自身命中 或 任一祖先文件夹命中
+           文件夹可见 = 自身命中 或 有可见后代
+     这样筛"第十"能直接展开整章，筛"优势"也能带出所属章。 */
+  var collapseSnapshot = null;
+
+  function snapshotCollapsed() {
+    if (collapseSnapshot) return;
+    collapseSnapshot = [];
+    allFolders().forEach(function (f, i) {
+      if (f.classList.contains('collapsed')) collapseSnapshot.push(i);
+    });
+  }
+
+  function restoreCollapsed() {
+    var snap = collapseSnapshot;
+    collapseSnapshot = null;
+    allFolders().forEach(function (f, i) {
+      var was = snap ? snap.indexOf(i) >= 0 : false;
+      f.classList.toggle('collapsed', was);
+      f.querySelector(':scope > .node').setAttribute('aria-expanded', String(!was));
+    });
+  }
+
+  function applyFilter(kw) {
+    flushBuild();                       // 筛选要遍历全部节点，先把树建完
+    var word = (kw || '').trim();
+    var leaves = allLeaves();
+    var folders = allFolders();
+
+    if (!word) {
+      leaves.forEach(function (n) {
+        n.closest('li').style.display = '';
+        setLabel(labelOf(n), n.getAttribute('data-text'), '');
+      });
+      folders.forEach(function (f) {
+        f.style.display = '';
+        var b = f.querySelector(':scope > .node');
+        if (b) setLabel(labelOf(b), b.getAttribute('data-text'), '');
+      });
+      restoreCollapsed();
+      updateCount();
+      return;
+    }
+
+    snapshotCollapsed();
+    var lower = word.toLowerCase();
+
+    /* 1. 文件夹自身是否命中 */
+    var folderSelfHit = new Map();
+    folders.forEach(function (f) {
+      var b = f.querySelector(':scope > .node');
+      var text = (b && b.getAttribute('data-text')) || '';
+      folderSelfHit.set(f, text.toLowerCase().indexOf(lower) >= 0);
+    });
+
+    /* 2. 叶子可见性 */
+    var shown = 0;
+    leaves.forEach(function (n) {
+      var text = n.getAttribute('data-text') || '';
+      var self = text.toLowerCase().indexOf(lower) >= 0;
+      var viaFolder = false;
+      var f = n.closest('.folder');
+      while (f) {
+        if (folderSelfHit.get(f)) { viaFolder = true; break; }
+        f = parentFolder(f);
+      }
+      var visible = self || viaFolder;
+      n.closest('li').style.display = visible ? '' : 'none';
+      setLabel(labelOf(n), text, self ? word : '');
+      if (visible) shown++;
+    });
+
+    /* 3. 文件夹可见性 + 标签高亮 */
+    folders.forEach(function (f) {
+      var b = f.querySelector(':scope > .node');
+      var hasVisibleLeaf = Array.prototype.slice.call(f.querySelectorAll('.leaf'))
+        .some(function (l) { return l.style.display !== 'none'; });
+      var visible = folderSelfHit.get(f) || hasVisibleLeaf;
+      f.style.display = visible ? '' : 'none';
+      if (visible) f.classList.remove('collapsed');
+      if (b) setLabel(labelOf(b), b.getAttribute('data-text'), folderSelfHit.get(f) ? word : '');
+    });
+
+    updateCount(shown);
+  }
+
+  /* 标记当前条目。
+     reveal=true 时（用户主动点了某篇/搜索跳转）顺带展开它的祖先文件夹；
+     首次加载、目录 iframe 重绘这类"非用户意图"的同步传 false，
+     保持目录树全收起，不替用户做主。 */
+  window.webhelpSetCurrent = function (url, reveal) {
+    var key = String(url || '').replace(/^topics\//, '').split('#')[0];
+    /* URL 里的中文是百分号编码的，目录里存的是原文，这里必须解码后再比 */
+    try { key = decodeURIComponent(key); } catch (e) {}
+    CURRENT = key;
+    var found = null;
+    allNodes().forEach(function (n) {
+      var u = (n.getAttribute('data-url') || '').replace(/^topics\//, '');
+      var on = u === key;
+      n.classList.toggle('current', on);
+      if (on) found = n;
+    });
+    /* 目标还没建出来时**只建那一条路径**（以前是 flushBuild 全树）。
+       注意这里不看 reveal：首屏同步（reveal=false）也要把当前条目标上，
+       否则深链接进来时目录里看不出自己在哪。父级保持收起状态，所以不会撑开目录。 */
+    if (!found) {
+      var li = buildAlongPath(key);
+      var nb = li ? li.querySelector(':scope > .node') : null;
+      if (nb) { nb.classList.add('current'); found = nb; }
+    }
+    if (!found) return;
+    if (reveal) {
+      /* ⚠️ 用户要求（2026-09-21）：「点击目录标题不会导致三角的改变，而仅仅是打开该标题的正文」。
+         两处必须这么做：
+         ① 被点的节点**自己就是文件夹**时，只展开它的**祖先**，不展开它自己。
+            以前从 found.closest('.folder') 开始，等于把被点的文件夹自己展开了 →
+            三角变成朝下，用户想展开时第一下反而把它收起（要点两次）。
+         ② 展开前先 buildChildren()：懒渲染下 ul 是空的，只把 collapsed 去掉的话
+            三角说「已展开」但下面什么都没有，同样是「状态撒谎」。 */
+      var selfLi = found.closest('li');
+      var folder = (selfLi && selfLi.classList.contains('folder'))
+          ? parentFolder(selfLi)                 // 自己是文件夹 → 从父级开始往上
+          : found.closest('.folder');
+      while (folder) {
+        buildChildren(folder);                   // 先建子级，展开状态才不撒谎
+        folder.classList.remove('collapsed');
+        var fb = folder.querySelector(':scope > .node');
+        if (fb) fb.setAttribute('aria-expanded', 'true');
+        folder = parentFolder(folder);
+      }
+      try {
+        var r = found.getBoundingClientRect();
+        if (r.top < 60 || r.bottom > window.innerHeight) found.scrollIntoView({ block: 'center' });
+      } catch (e) {}
+    }
+  };
+
+  document.getElementById('filter').addEventListener('input', function () { applyFilter(this.value); });
+  document.getElementById('expandAll').addEventListener('click', function () {
+    flushBuild();
+    allFolders().forEach(function (f) {
+      f.classList.remove('collapsed');
+      f.querySelector(':scope > .node').setAttribute('aria-expanded', 'true');
+    });
+  });
+  document.getElementById('collapseAll').addEventListener('click', function () {
+    flushBuild();
+    allFolders().forEach(function (f) {
+      f.classList.add('collapsed');
+      f.querySelector(':scope > .node').setAttribute('aria-expanded', 'false');
+    });
+  });
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Escape') return;
+    var input = document.getElementById('filter');
+    if (input.value) { input.value = ''; applyFilter(''); }
+  });
+
+  /* ================================================================ 结构管理
+     站内编辑器（tools/preview_server.py）的目录树操作入口：
+     右键任意节点 → 新建子层级 / 移动 / 重命名 / 上移下移 / 删除。
+     一切操作都走 /__edit/structure，服务端负责快照与增量重建；
+     成功后整壳刷新（目录树是构建产物，就地改 DOM 会和磁盘脱节）。
+     只读服务（ping 失败）时整块不激活，右键还是浏览器默认菜单。 */
+
+  var EDIT_OK = null;          // null=还没探测, true/false
+
+  function sapi(op, args) {
+    return fetch('/__edit/structure', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(Object.assign({ op: op }, args || {}))
+    }).then(function (r) { return r.json(); });
+  }
+
+  function nodeBtnOf(target) {
+    var btn = target.closest && target.closest('.tree .node');
+    return (btn && btn.parentElement && btn.parentElement.closest('li')) ? btn : null;
+  }
+
+  /* 收集某个 li 的同级顺序（跳过分隔条），返回 id 数组 */
+  function siblingIds(li) {
+    var out = [];
+    Array.prototype.forEach.call(li.parentElement.children, function (x) {
+      if (x.tagName !== 'LI') return;
+      var b = x.querySelector(':scope > .node');
+      if (b && b.getAttribute('data-id')) out.push(b.getAttribute('data-id'));
+    });
+    return out;
+  }
+
+  /* ---------------------------------------------------------------- id-map
+     ⚠️ 浏览器拿到的 TREE **不带 id/cat**（那两个字段会让 contents.htm 从 ~150KB
+        涨到 581KB，手机上看目录不划算）。结构管理需要 category 时，在这里
+        **单独、且只在需要时**读一次 id-map.json —— 它本来就有每条的
+        id / category / url，够用了。
+
+     ⚠️ 下面这三个函数**不能叫 allFolders**：上面已经有一个同名的（返回 DOM
+        元素数组，筛选和展开/收起在用）。同名函数声明会被后者覆盖，
+        实测会让「展开全部 / 全部收起」直接报 f.classList undefined。
+  */
+  var IDMAP = null;                 // {id: {path, title, category, url, ...}}
+  var BY_URL = null;                // url -> rec
+
+  function loadIdMap(then, force) {
+    if (IDMAP && !force) { then(); return; }
+    /* ⚠️ 这里有两个**必须**的写法，都是 2026-09-23 实测踩出来的：
+       ① `.catch` 绝不能跟在「调用方回调」后面。老写法是
+            fetch().then(r=>r.json()).then(d => {…建表…; then();}).catch(() => {IDMAP={};…})
+          于是**回调里抛出的任何异常都会被当成「加载失败」**，把刚建好的
+          IDMAP/BY_URL 清成空表 → 界面上一律显示「这一条不在 id-map 里，不能移动」，
+          而且清成 {} 之后 `if (IDMAP)` 永远为真，**再也不会重试**。
+          现在改成两段：先把表建好并处理失败，再**单独**一段调用回调。
+       ② 加载失败不能把空表缓存下来（IDMAP 保持 null，下次调用会重试）。
+       ③ cache:'no-cache'：站点有 service worker，避免拿到半截的旧副本。 */
+    fetch("id-map.json", { cache: "no-cache" }).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    }).then(function (d) {
+      var map = (d && typeof d === "object") ? d : {};
+      var byUrl = {};
+      for (var k in map) {
+        if (!Object.prototype.hasOwnProperty.call(map, k)) continue;
+        var rec = map[k];
+        if (!rec || typeof rec !== "object") continue;
+        if (rec.url) byUrl[rec.url] = Object.assign({ id: k }, rec);
+      }
+      IDMAP = map;
+      BY_URL = byUrl;
+    }, function (err) {
+      IDMAP = null; BY_URL = null;
+      try { console.warn("id-map.json 加载失败，稍后重试：", err); } catch (e) {}
+    }).then(function () { then(); });
+  }
+
+  function catOf(btn) {
+    var u = btn.getAttribute("data-url") || "";
+    if (BY_URL && BY_URL[u]) return BY_URL[u].category || "";
+    return btn.getAttribute("data-cat") || "";        // 兼容没重建的旧站点
+  }
+
+  /* 某个层级下的全部条目 id（含它自己），来自 id-map 的 category 前缀 */
+  function idsUnder(cat) {
+    var out = [];
+    if (!IDMAP || !cat) return out;
+    for (var id in IDMAP) {
+      var c = IDMAP[id].category || "";
+      if (c === cat || c.indexOf(cat + "/") === 0) out.push(id);
+    }
+    return out;
+  }
+
+  /* 所有可作移动目标的层级路径（含顶层分类），来自 id-map */
+  function folderCats() {
+    var seen = {}, out = [];
+    if (!IDMAP) return out;
+    for (var id in IDMAP) {
+      var parts = (IDMAP[id].category || "").split("/");
+      for (var i = 1; i < parts.length; i++) {
+        var sub = parts.slice(0, i).join("/");
+        if (parts[i - 1] && !seen[sub]) {
+          seen[sub] = 1;
+          out.push({ cat: sub, name: parts[i - 1], depth: i - 1 });
+        }
+      }
+    }
+    return out;
+  }
+
+  function toast(msg, bad) {
+    var t = el('div', 'ctx-toast' + (bad ? ' ctx-toast-bad' : ''), msg);
+    document.body.appendChild(t);
+    setTimeout(function () { t.classList.add('on'); }, 10);
+    setTimeout(function () { t.classList.remove('on'); setTimeout(function () { t.remove(); }, 350); }, 2600);
+  }
+
+  function reloadShell() { setTimeout(function () {
+    try { window.parent.location.reload(); } catch (e) { location.reload(); }
+  }, 500); }
+
+  /* ================================================================ 编辑模式（先改后存）
+     进入编辑模式后，目录树上的结构操作**不再立刻发请求**，而是记进外壳的
+     `HB.ops` 里，并就地改 DOM 让用户立刻看到结果；等用户点「保存全部」时，
+     外壳按顺序把这一串 op 发给服务端。
+
+     为什么这么绕：用户 2026-09-23 的原话是「等我把改动都做完后，再点击保存，
+     就一并保存」，而老实现每改一次目录就发一次请求 + reloadShell()（整壳刷新），
+     编辑过程中被强行打断。
+
+     ⚠️ `applyLocal` 必须是**纯函数式**的：同样的 (基线树 + ops 序列) 一定要得到
+        同样的结果。因为「撤销上一步」的做法是弹掉最后一个 op、重载本 iframe，
+        再从头把剩下的 op 重放一遍 —— 没有逆操作，也就不会出现 DOM 和 op 序列不一致。 */
+
+  function hb() {
+    try { return (window.parent && window.parent.HB) || null; } catch (e) { return null; }
+  }
+  function hbOn() { var h = hb(); return !!(h && h.on); }
+
+  /** 按 id 找 li：目录树里不带 id，要借 id-map 把 id 换成 url 再找节点 */
+  function liById(id) {
+    var rec = IDMAP && IDMAP[id];
+    var u = rec && rec.url;
+    if (!u) return null;
+    var nodes = document.querySelectorAll('.tree .node[data-url]');
+    for (var i = 0; i < nodes.length; i++) {
+      if (nodes[i].getAttribute('data-url') === u) return nodes[i].closest('li');
+    }
+    return null;
+  }
+
+  /** 某个层级（category 路径）对应的 li。空字符串 = 顶层。 */
+  function liOfCat(cat) {
+    if (!cat) return null;
+    var nodes = document.querySelectorAll('.tree li.folder > .node');
+    for (var i = 0; i < nodes.length; i++) {
+      if (catOf(nodes[i]) === cat) return nodes[i].closest('li');
+    }
+    return null;
+  }
+
+  /** 装某个层级子节点的 <ul>（顶层就是 #tree > ul） */
+  function childrenUlOf(cat) {
+    if (!cat) return document.querySelector('#tree > ul');
+    var fli = liOfCat(cat);
+    if (!fli) return null;
+    if (!fli.__built) buildChildren(fli);
+    return fli.__ul || null;
+  }
+
+  function applyLocal(op, args) {
+    args = args || {};
+    if (op === 'delete') {
+      (args.ids || []).forEach(function (id) {
+        var li = liById(id);
+        if (!li) return;
+        if (li.classList.contains('folder')) {
+          /* ⚠️ **删的是「文件夹自己的那一页」，绝不能 remove 这个 li**。
+             目录里文件夹渲染成 `<li class="folder">` + 它自己的 `<button class="node">`，
+             也就是说 **li 就是整个层级**：`li.remove()` 会把整棵子树从界面上抹掉，
+             而磁盘上服务端只移走了一个文件 —— 子条目还在，界面上却全没了。
+             （2026-09-24 用户就是这么看到「把整本书都删了」的。）
+             正确做法：只把这一页标记成"已删"，层级和子条目原样留着。 */
+          var b = li.querySelector(':scope > .node');
+          if (b) {
+            b.removeAttribute('data-url');
+            b.removeAttribute('data-id');
+            b.classList.add('hb-pending');
+            b.title = '这一页已删除（层级保留）';
+          }
+          return;
+        }
+        li.remove();
+      });
+      updateCount();
+      return;
+    }
+    if (op === 'moveNode') {
+      var li = liById(args.id);
+      var ul = childrenUlOf(args.target_cat);
+      if (!li || !ul || li.contains(ul)) return;
+      ul.appendChild(li);                       // appendChild 对已有节点就是「搬过去」
+      var fli = ul.parentElement;
+      if (fli && fli.classList) fli.classList.remove('collapsed');
+      updateCount();
+      return;
+    }
+    if (op === 'reorder') {
+      var lis = (args.order_ids || []).map(liById).filter(Boolean);
+      if (lis.length < 2) return;
+      var parent = lis[0].parentElement;
+      lis.forEach(function (x) { if (x.parentElement === parent) parent.appendChild(x); });
+      return;
+    }
+    if (op === 'renameFolder') {
+      var fli = liOfCat(args.cat);
+      if (!fli) return;
+      var lb = fli.querySelector(':scope > .node .label');
+      if (lb) lb.textContent = args.new_title;
+      return;
+    }
+    if (op === 'newFolder' || op === 'newPage') {
+      // 只能画个占位：真实的 id / 页面要等服务端建完。保存后整树重建就准了。
+      var ul2 = childrenUlOf(args.parent_cat || args.cat || '');
+      if (!ul2) return;
+      var isFolder = op === 'newFolder';
+      var nli = el('li', isFolder ? 'folder collapsed' : 'leaf');
+      nli.classList.add('hb-pending');
+      var nbtn = el('button', 'node');
+      nbtn.type = 'button';
+      nbtn.setAttribute('data-text', args.title || '（新建）');
+      nbtn.appendChild(el('span', 'label', args.title || '（新建）'));
+      nli.appendChild(nbtn);
+      if (isFolder) {
+        nli.appendChild(document.createElement('ul'));
+        nli.__built = true;
+      }
+      ul2.appendChild(nli);
+      makeDraggable(nli);
+      updateCount();
+      return;
+    }
+  }
+
+  /** 重载后把外壳里记着的 op 重放一遍（撤销 = 弹掉一个 op 再走这里） */
+  function replayOps() {
+    var h = hb();
+    if (!h || !h.on || !h.ops || !h.ops.length) return;
+    flushBuild();                 // 先把整棵树建出来，否则找不到还没建到的分支
+    h.ops.forEach(function (e) { try { applyLocal(e.op, e.args); } catch (err) {} });
+  }
+
+  function act(op, args, okMsg) {
+    if (hbOn()) {                 // 编辑模式：只记账 + 就地改 DOM，保存时一起发
+      var h = hb();
+      h.addOp({ op: op, args: args, label: okMsg || '' });
+      try { applyLocal(op, args); } catch (e) {}
+      toast(okMsg ? okMsg + '（保存全部时才写盘）' : '已记录，保存全部时才写盘');
+      return;
+    }
+    toast('执行中…');
+    sapi(op, args).then(function (r) {
+      if (!r.ok) { toast(r.error || '操作失败', true); return; }
+      toast(okMsg || '完成');
+      reloadShell();
+    });
+  }
+
+  /* 选择目标层级的对话框 */
+  function pickFolder(title, excludeCat, then) {
+    var mask = el('div', 'ctx-mask');
+    var box = el('div', 'ctx-dialog');
+    var h = el('h3', null, title);
+    var sel = document.createElement('select');
+    sel.className = 'ctx-select';
+    var folders = folderCats().filter(function (f) {
+      return f.cat !== excludeCat && f.cat.indexOf(excludeCat + '/') !== 0;
+    });
+    folders.forEach(function (f) {
+      var o = document.createElement('option');
+      o.value = f.cat;
+      o.textContent = '\u3000'.repeat(f.depth) + f.name;
+      sel.appendChild(o);
+    });
+    var row = el('div', 'ctx-row');
+    var ok = el('button', 'ctx-btn ctx-ok', '确定');
+    var cancel = el('button', 'ctx-btn', '取消');
+    ok.addEventListener('click', function () { mask.remove(); then(sel.value); });
+    cancel.addEventListener('click', function () { mask.remove(); });
+    row.appendChild(ok); row.appendChild(cancel);
+    box.appendChild(h); box.appendChild(sel); box.appendChild(row);
+    mask.appendChild(box);
+    document.body.appendChild(mask);
+    mask.addEventListener('click', function (e) { if (e.target === mask) mask.remove(); });
+  }
+
+  function askText(title, def, then) {
+    var v = window.prompt(title, def || '');
+    if (v === null) return;
+    v = String(v).trim();
+    if (!v) { toast('名称不能为空', true); return; }
+    then(v);
+  }
+
+  function confirmDanger(msg, then) {
+    if (window.confirm(msg)) then();
+  }
+
+  var MENU = null;
+  function closeMenu() { if (MENU) { MENU.remove(); MENU = null; } }
+
+  function menuItem(label, fn, cls) {
+    var b = el('button', 'ctx-item' + (cls ? ' ' + cls : ''), label);
+    b.type = 'button';
+    b.addEventListener('click', function () { closeMenu(); fn(); });
+    return b;
+  }
+
+  function showMenu(x, y, items) {
+    closeMenu();
+    MENU = el('div', 'ctx-menu');
+    items.forEach(function (it) { if (it) MENU.appendChild(it); });
+    document.body.appendChild(MENU);
+    var r = MENU.getBoundingClientRect();
+    MENU.style.left = Math.min(x, window.innerWidth - r.width - 8) + 'px';
+    MENU.style.top = Math.min(y, window.innerHeight - r.height - 8) + 'px';
+  }
+
+  /* 站内编辑只存在于本地/局域网服务：公网静态托管没有 /__edit/*，
+     每页探测一次就是一个 404（控制台一片红）。公网访问时一律不发请求、不弹结构菜单。
+     将来用隧道映射了公网域名，可在网址后加 ?edit=1 强制启用。 */
+  function editHostOK() {
+    if (/[?&]edit=1/.test(location.search)) return true;
+    if (location.protocol === 'file:') return false;
+    var h = location.hostname;
+    return h === 'localhost' || h === '127.0.0.1' || h === '::1' || h === '' ||
+           /^192\.168\./.test(h) || /^10\./.test(h) ||
+           /^172\.(1[6-9]|2\d|3[01])\./.test(h);
+  }
+
+  /* 结构管理用：探测服务是否可写。⚠️ 必须带上 localStorage 里的编辑口令，
+     否则局域网模式下永远拿到 edit_ok=false，菜单就弹不出来。 */
+  function editPing() {
+    if (!editHostOK()) return Promise.reject(new Error('readonly-host'));
+    var tk = '';
+    try { tk = localStorage.getItem('webhelp.edit.token') || ''; } catch (e) {}
+    var h = {};
+    if (tk) h['X-Edit-Token'] = tk;
+    return fetch('/__edit/ping', { headers: h }).then(function (r) { return r.json(); });
+  }
+
+  document.addEventListener('click', closeMenu);
+  document.addEventListener('contextmenu', function (ev) {
+    if (EDIT_OK === false) return;
+    var btn = nodeBtnOf(ev.target);
+    if (!btn) return;
+    /* 构建时自动补的「下级页面」节点没有真实条目（id-map 里查不到），
+       结构管理一律不接（重命名/移动/删除都会把目录和磁盘搞脱节）。 */
+    if (btn.getAttribute('data-auto') === '1') return;
+    ev.preventDefault();
+    var url = btn.getAttribute('data-url') || '';
+    var id = (BY_URL && BY_URL[url]) ? (BY_URL[url].id || '') : '';
+    var cat = catOf(btn);
+    /* ⚠️ 这里的「是不是一层」**不能**只看 li 有没有 .folder 类：
+       有页面、没有下级的层级页（构建侧打了 p:1，目录里只画叶子图标、不画三角）
+       也是**一层**——右键必须给层级菜单，否则用户就再也改不了它的层级名、
+       也不能在它底下新建子层级了（功能回退）。见 项目规范.md §2.1。 */
+    var isFolder = btn.parentElement.classList.contains('folder')
+                || btn.getAttribute('data-leafnode') === '1';
+    var li = btn.closest('li');
+    var label = (btn.getAttribute('data-text') || '').slice(0, 18);
+
+    var done = function () {
+      var items;
+      if (isFolder) {
+        items = [
+          menuItem('新建子层级…', function () {
+            askText('新层级的名称（位于「' + label + '」之下）：', '', function (t) {
+              act('newFolder', { parent_cat: cat, title: t }, '已创建「' + t + '」');
+            });
+          }),
+          menuItem('重命名此层级…', function () {
+            askText('把「' + label + '」改名为：', label, function (t) {
+              act('renameFolder', { cat: cat, new_title: t, cover_id: id },
+                  '已重命名，目录树已更新');
+            });
+          }),
+          menuItem('移动此层级…', function () {
+            pickFolder('把「' + label + '」移动到：', cat, function (target) {
+              // 走 moveNode：整棵子树前缀改写，嵌套层级不会被压平
+              act('moveNode', { id: id, target_cat: target }, '已移动');
+            });
+          }),
+          el('div', 'ctx-sep'),
+          menuItem('上移', function () { reorderSibling(li, -1); }),
+          menuItem('下移', function () { reorderSibling(li, +1); }),
+          el('div', 'ctx-sep'),
+          menuItem('删除此层级（含全部子条目）…', function () {
+            var ids = idsUnder(cat);
+            if (id) ids.unshift(id);
+            confirmDanger('确定删除「' + label + '」及其全部 ' + ids.length +
+                          ' 个条目？\n（会移入 work/trash，可手工找回）', function () {
+              act('delete', { ids: ids }, '已删除（进回收目录）');
+            });
+          }, 'ctx-danger')
+        ];
+      } else {
+        items = [
+          menuItem('移动到其他层级…', function () {
+            pickFolder('把「' + label + '」移动到：', cat, function (target) {
+              act('moveNode', { id: id, target_cat: target }, '已移动');
+            });
+          }),
+          el('div', 'ctx-sep'),
+          menuItem('上移', function () { reorderSibling(li, -1); }),
+          menuItem('下移', function () { reorderSibling(li, +1); }),
+          el('div', 'ctx-sep'),
+          menuItem('删除此条目…', function () {
+            confirmDanger('确定删除「' + label + '」？\n（会移入 work/trash，可手工找回）',
+              function () { act('delete', { ids: [id] }, '已删除（进回收目录）'); });
+          }, 'ctx-danger')
+        ];
+      }
+      showMenu(ev.pageX, ev.pageY, items);
+    };
+
+    if (EDIT_OK === null) {
+      editPing().then(function (r) {
+        /* ⚠️ 局域网模式没口令时 edit_ok=false —— 此时是只读浏览，不该弹结构菜单 */
+        EDIT_OK = !!(r && r.ok && r.edit_ok !== false);
+        if (!EDIT_OK) return;            // 只读服务/没口令：保持浏览器默认菜单
+        loadIdMap(done);                 // 目录树没有 id/cat，菜单要用先取 id-map
+      }).catch(function () { EDIT_OK = false; });
+    } else if (EDIT_OK) {
+      loadIdMap(done);
+    }
+  });
+
+  /* 同级重排：把 li 往 dir 方向挪一格，再把整级的新顺序发给服务端
+     ⚠️ 目录树里没有 data-id 了，靠 data-url 去 id-map 里反查 id。 */
+  function reorderSibling(li, dir) {
+    loadIdMap(function () {
+      var sibs = Array.prototype.filter.call(li.parentElement.children, function (x) {
+        return x.tagName === 'LI' && x.querySelector(':scope > .node[data-url]');
+      });
+      var at = sibs.indexOf(li);
+      var to = at + dir;
+      if (to < 0 || to >= sibs.length) { toast('已经在边缘了'); return; }
+      sibs.splice(to, 0, sibs.splice(at, 1)[0]);
+      var orderIds = sibs.map(function (x) {
+        var u = x.querySelector(':scope > .node').getAttribute('data-url') || '';
+        return (BY_URL[u] || {}).id;
+      }).filter(Boolean);
+      if (orderIds.length !== sibs.length) { toast('这一级有条目查不到 id，未改动'); return; }
+      act('reorder', { order_ids: orderIds }, '顺序已更新');
+    });
+  }
+
+  /* ---------------------------------------------------------------- 拖动改层级
+     Word 那样：把目录里的某一级拖到别处，**它下面所有分级一起跟着走**。
+     落点按指针在行内的位置分三段：
+       上 35%  = 插到它前面（同级重排；层级不同则并入那一级末尾）
+       下 35%  = 插到它后面（同上）
+       中间 30%（只有文件夹）= 成为它的子级
+     实际搬运交给服务端 /__edit/structure 的 `moveNode`（前缀改写整棵子树，
+     不会像旧的 move 那样把嵌套压平）。顶层分类的顺序由 categories.yml 决定，不许拖。 */
+
+  var DRAG = null;                 // { url, text, li }
+  var DRAG_LI = null;
+
+  function catOfLi(li) {
+    var btn = li && li.querySelector(':scope > .node');
+    if (!btn) return '';
+    var c = catOf(btn);            // 有真实页面的：直接查 id-map
+    if (c) return c;
+    /* 构建时自动补的「下级页面」节点不在 id-map 里 —— 用「父层级 + 自己的名字」推 */
+    var pu = li.parentElement && li.parentElement.closest('li.folder');
+    if (!pu) return '';
+    var pc = catOfLi(pu);
+    return pc ? pc + '/' + (btn.getAttribute('data-text') || '') : '';
+  }
+
+  function clearDropMarks() {
+    Array.prototype.forEach.call(
+      document.querySelectorAll('.tree li.drop-before,.tree li.drop-after,.tree li.drop-into'),
+      function (li) { li.classList.remove('drop-before', 'drop-after', 'drop-into'); });
+  }
+
+  function makeDraggable(li) {
+    var btn = li.querySelector(':scope > .node');
+    if (!btn || !btn.getAttribute('data-url')) return;
+    if (btn.getAttribute('data-auto') === '1' && !li.classList.contains('folder')) {
+      /* 自动节点页自己不是真实条目，拖它没意义；但**它下面的手风琴不动** —— 直接跳过 */
+      return;
+    }
+    li.draggable = true;
+
+    li.addEventListener('dragstart', function (ev) {
+      if (EDIT_OK === false) { ev.preventDefault(); return; }
+      DRAG = { url: btn.getAttribute('data-url') || '', text: btn.getAttribute('data-text') || '' };
+      DRAG_LI = li;
+      li.classList.add('dragging');
+      ev.dataTransfer.effectAllowed = 'move';
+      try { ev.dataTransfer.setData('text/plain', DRAG.text); } catch (e) {}
+    });
+
+    li.addEventListener('dragend', function () {
+      li.classList.remove('dragging');
+      clearDropMarks();
+      DRAG = null; DRAG_LI = null;
+    });
+
+    li.addEventListener('dragover', function (ev) {
+      if (!DRAG || li === DRAG_LI) return;
+      if (li.contains(DRAG_LI)) return;                 // 不能拖进自己的子树
+      ev.preventDefault();
+      ev.dataTransfer.dropEffect = 'move';
+      var r = li.getBoundingClientRect();
+      var p = (ev.clientY - r.top) / (r.height || 1);
+      var isFolder = li.classList.contains('folder');
+      var mode = (isFolder && p > 0.35 && p < 0.65) ? 'into' : (p < 0.5 ? 'before' : 'after');
+      clearDropMarks();
+      li.classList.add('drop-' + mode);
+    });
+
+    li.addEventListener('dragleave', function (ev) {
+      if (li.contains(ev.relatedTarget)) return;
+      li.classList.remove('drop-before', 'drop-after', 'drop-into');
+    });
+
+    li.addEventListener('drop', function (ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      var mode = li.classList.contains('drop-into') ? 'into'
+               : (li.classList.contains('drop-after') ? 'after' : 'before');
+      clearDropMarks();
+      if (!DRAG || !DRAG_LI || li === DRAG_LI || li.contains(DRAG_LI)) return;
+      var srcLi = DRAG_LI, srcText = DRAG.text, srcUrl = DRAG.url || "";
+      loadIdMap(function () {
+        var btn = srcLi.querySelector(':scope > .node');
+        var rec = BY_URL[srcUrl] || BY_URL[btn.getAttribute('data-url') || ''] || null;
+        if (!rec || !rec.id) { toast('这一条不在 id-map 里，不能移动', true); return; }
+        var srcCat = rec.category || '';
+
+        if (mode === 'into') {
+          var target = catOfLi(li);
+          if (!target) { toast('认不出目标层级', true); return; }
+          if (target === srcCat || target.indexOf(srcCat + '/') === 0) {
+            toast('不能移动到它自己的子树里', true); return;
+          }
+          act('moveNode', { id: rec.id, target_cat: target }, '已移动「' + srcText + '」');
+          return;
+        }
+
+        var sibs = Array.prototype.filter.call(li.parentElement.children, function (x) {
+          return x.tagName === 'LI' && x.querySelector(':scope > .node[data-url]');
+        });
+        var levelLi = li.parentElement.closest('li.folder');
+        var levelCat = levelLi ? catOfLi(levelLi) : '';
+        if (!levelLi) {
+          toast('顶层分类的顺序由 categories.yml 决定，目录里拖不动', true); return;
+        }
+        if (levelCat !== srcCat) {
+          act('moveNode', { id: rec.id, target_cat: levelCat }, '已并入「' +
+              (levelLi.querySelector(':scope > .node').getAttribute('data-text') || levelCat) + '」');
+          return;
+        }
+        // 同级 → 纯重排：按拖动后的顺序把整级 id 报给服务端
+        if (sibs.indexOf(srcLi) < 0) { toast('源和目标不在同一级，请拖到目标层级里', true); return; }
+        var list = sibs.slice();
+        list.splice(list.indexOf(srcLi), 1);
+        list.splice(list.indexOf(li) + (mode === 'after' ? 1 : 0), 0, srcLi);
+        var ids = list.map(function (x) {
+          var u = x.querySelector(':scope > .node').getAttribute('data-url') || '';
+          return (BY_URL[u] || {}).id;
+        });
+        if (ids.indexOf(undefined) >= 0 || ids.length !== sibs.length) {
+          toast('这一级有条目查不到 id，未改动', true); return;
+        }
+        act('reorder', { order_ids: ids }, '顺序已更新');
+      });
+    });
+  }
+
+  /* ---------------------------------------------------------------- 垃圾箱
+     编辑模式下侧栏底部浮出的投放区：把目录里任意一级拖上去松手就删。
+     ⚠️ **2026-09-24 事故现场**：老版本在这里对文件夹算 `idsUnder(cat)`（全部后代）、弹
+        「连同 N 个子级一起删」；可**文件夹的 li 就是层级本身**，用户拖的明明是"一页"，
+        看到的却是"整本书 32 条"。现在的规则见下面 askDelete 里的注释。
+     确认框，并且把「只删这一页」和「连同子级一起删」分成两个按钮 ——
+     默认不连带子级，比一个勾选框更不容易点错。 */
+  function askDelete(li) {
+    /* 规则：**层级页不提供「只删这一页」** —— 文件夹页的文件一旦单独移走，
+       子条目就会变成点不到的孤儿（父节点退化成构建时自动补的"下级页面"）。
+       层级要么整个一起删，要么别删；叶子页才给单页删除。 */
+    loadIdMap(function () {
+      var btn = li.querySelector(':scope > .node');
+      if (!btn) return;
+      var rec = (BY_URL && BY_URL[btn.getAttribute('data-url') || '']) || null;
+      var label = (btn.getAttribute('data-text') || '').slice(0, 22);
+      var isFolder = li.classList.contains('folder');
+      var cat = catOfLi(li);
+      /* ⚠️ `idsUnder(cat)` **已经含这一条自己**（它的 category 就是 cat），
+         再拼一次会重复；这里按 id 去重后再算子级数。 */
+      var under = (isFolder && cat) ? idsUnder(cat) : [];
+      var kids = under.filter(function (x) { return !(rec && x === rec.id); });
+      var mask = el('div', 'ctx-mask');
+      var box = el('div', 'ctx-dialog');
+      box.appendChild(el('h3', null,
+        isFolder ? '删除层级「' + label + '」' : '删除「' + label + '」'));
+      box.appendChild(el('p', 'ctx-note',
+        (isFolder ? '这是一个**层级**（下面还有 ' + kids.length + ' 个子条目）。' : '')
+        + '删除会记进待保存的改动里，点「保存全部」才真正写盘；'
+        + '写盘时会移入 work/trash，之后可以在回收站里找回。'));
+      var row = el('div', 'ctx-row');
+      var mk = function (text, cls, ids, msg) {
+        var b = el('button', 'ctx-btn ' + cls, text);
+        b.type = 'button';
+        b.addEventListener('click', function () { mask.remove(); act('delete', { ids: ids }, msg); });
+        row.appendChild(b);
+      };
+      if (isFolder) {
+        /* 层级页不提供「只删这一页」：文件夹页的文件一旦单独移走，
+           子条目就会变成点不到的孤儿（父节点退化成"下级页面"）。
+           要么整个层级一起删，要么这一层根本不该删。 */
+        if (kids.length) {
+          mk('删除整个层级（含 ' + kids.length + ' 个子条目）', 'ctx-danger',
+             ((rec && rec.id) ? [rec.id] : []).concat(kids), '已删除整个层级');
+        } else {
+          box.appendChild(el('p', 'ctx-note', '这个层级下没有别的条目。'));
+          if (rec && rec.id) mk('删除这个空层级', 'ctx-danger', [rec.id], '已删除');
+        }
+      } else if (rec && rec.id) {
+        mk('只删这一页', 'ctx-danger', [rec.id], '已删除');
+      }
+      if (!(rec && rec.id) && !kids.length) {
+        box.appendChild(el('p', 'ctx-note', '这一条在 id-map 里查不到，不能删。'));
+      }
+      var cancel = el('button', 'ctx-btn', '取消');
+      cancel.type = 'button';
+      cancel.addEventListener('click', function () { mask.remove(); });
+      row.appendChild(cancel);
+      box.appendChild(row);
+      mask.appendChild(box);
+      document.body.appendChild(mask);
+      mask.addEventListener('click', function (e) { if (e.target === mask) mask.remove(); });
+    });
+  }
+
+  /* ---------------------------------------------------------------- 回收站
+     删掉的东西被服务端移进 `work/trash/`，但界面上**一直没有入口能把它们放回去**
+     （确认框只写「可手工找回」）。2026-09-24 的越权删除事故就是卡在这儿：
+     8 个文件其实都在 trash 里躺着，用户却只能看着我"手工找回"。
+
+     这里复用本文件已有的 `ctx-mask/ctx-dialog` 样式，不新增 CSS。 */
+  window.hbOpenTrash = function () {
+    fetch('/__edit/trash').then(function (r) { return r.json(); }).then(function (d) {
+      var items = (d && d.items) || [];
+      var mask = el('div', 'ctx-mask');
+      var box = el('div', 'ctx-dialog');
+      box.appendChild(el('h3', null, '回收站（' + items.length + ' 项）'));
+      if (!items.length) {
+        box.appendChild(el('p', 'ctx-note', '空的。删掉的条目会出现在这里，可以一键放回原位。'));
+      } else {
+        box.appendChild(el('p', 'ctx-note',
+          '这些都是被删掉的条目，仍在 work/trash 里。点「放回」会按它自己记录的分类还原。'));
+        var list = el('div', 'ctx-list');
+        items.slice(0, 200).forEach(function (it) {
+          var row = el('div', 'ctx-trash-row');
+          var info = el('div', 'ctx-trash-info');
+          info.appendChild(el('div', 'ctx-trash-title', it.title || it.id || it.name));
+          info.appendChild(el('div', 'ctx-trash-meta',
+            it.category + '　·　' + it.ts + '　·　' + it.chars + ' 字'));
+          row.appendChild(info);
+          var btn = el('button', 'ctx-btn ctx-ok', '放回');
+          btn.type = 'button';
+          btn.addEventListener('click', function () {
+            btn.disabled = true;
+            fetch('/__edit/untrash', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ name: it.name })
+            }).then(function (r) { return r.json(); }).then(function (res) {
+              if (!res.ok) { toast(res.error || '放回失败', true); btn.disabled = false; return; }
+              toast('已放回 ' + (it.title || it.id));
+              mask.remove();
+              reloadShell();
+            }).catch(function () { toast('放回失败（网络）', true); btn.disabled = false; });
+          });
+          row.appendChild(btn);
+          list.appendChild(row);
+        });
+        box.appendChild(list);
+      }
+      var row = el('div', 'ctx-row');
+      var cancel = el('button', 'ctx-btn', '关闭');
+      cancel.type = 'button';
+      cancel.addEventListener('click', function () { mask.remove(); });
+      row.appendChild(cancel);
+      box.appendChild(row);
+      mask.appendChild(box);
+      document.body.appendChild(mask);
+      mask.addEventListener('click', function (e) { if (e.target === mask) mask.remove(); });
+    }).catch(function () { toast('取回收站失败（服务没起？）', true); });
+  };
+
+  function buildTrash() {
+    /* 回收站入口：贴在垃圾箱上沿，编辑模式才出现 */
+    var open = el('button', 'trash-open');
+    open.id = 'trashOpen';
+    open.type = 'button';
+    open.hidden = true;
+    open.appendChild(el('span', null, '\uD83D\uDDC3 回收站（找回删掉的条目）'));
+    open.addEventListener('click', function () { window.hbOpenTrash(); });
+    document.body.appendChild(open);
+
+    var z = el('div', 'trash-zone');
+    z.id = 'trashZone';
+    z.hidden = true;
+    z.appendChild(el('span', 'trash-icon', '\uD83D\uDDD1'));
+    z.appendChild(el('span', 'trash-text', '拖到这里删除'));
+    document.body.appendChild(z);
+    z.addEventListener('dragover', function (ev) {
+      if (!DRAG) return;
+      ev.preventDefault();
+      ev.dataTransfer.dropEffect = 'move';
+      z.classList.add('on');
+    });
+    z.addEventListener('dragleave', function () { z.classList.remove('on'); });
+    z.addEventListener('drop', function (ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      z.classList.remove('on');
+      if (DRAG && DRAG_LI) askDelete(DRAG_LI);
+    });
+    return z;
+  }
+
+  /* ---------------------------------------------------------------- 与外壳同步 */
+
+  var REPLAYED = false;
+  function replayOnce() {
+    if (REPLAYED) return;
+    REPLAYED = true;
+    replayOps();
+  }
+
+  function syncEditMode() {
+    var h = hb();
+    var on = !!(h && h.on);
+    document.body.classList.toggle('hb-editmode', on);
+    var z = document.getElementById('trashZone');
+    if (z) z.hidden = !on;
+    var o = document.getElementById('trashOpen');
+    if (o) o.hidden = !on;
+    if (on) replayOnce();
+  }
+  window.hbSetEditMode = syncEditMode;
+  window.hbReplayOps = function () { REPLAYED = false; replayOnce(); };
+
+  /* 排查/验收用：直接喂一个 op 给就地改 DOM 的那条路径（走的是**和 act() 完全
+     同一条** applyLocal）。删除安全套件靠它断言「删文件夹页不会抹掉整个层级」，
+     否则只能靠拖拽去驱动，测不稳。
+
+     ⚠️ applyLocal 内部靠 `liById()`，而它要 `IDMAP`；IDMAP 是**按需加载**的。
+     不先 await 一次 hbLoadIdMap()，`liById` 一律返回 null ——
+     删除什么都不做，于是"层级还在"会**假通过**（实测第一版就是 ②b 假绿）。 */
+  window.hbLoadIdMap = function () {
+    return new Promise(function (res) { loadIdMap(function () { res(true); }); });
+  };
+  window.hbApplyLocal = function (op, args) { applyLocal(op, args); };
+
+  /* 排查/验收用：一眼看清目录 iframe 里的状态。
+     （拖动、右键、删除全都依赖 id-map 有没有加载成功，加载失败时界面上
+      只会弹一句「不在 id-map 里」，看不出到底是哪一步空的。） */
+  window.hbDebug = function (url) {
+    var h = hb();
+    return {
+      idmapKeys: IDMAP ? Object.keys(IDMAP).length : null,
+      byUrlKeys: BY_URL ? Object.keys(BY_URL).length : null,
+      rec: (url && BY_URL) ? (BY_URL[url] || null) : null,
+      editOk: EDIT_OK,
+      editing: hbOn(),
+      ops: (h && h.ops) ? h.ops.length : -1
+    };
+  };
+
+  buildTrash();
+  render();
+  /* 目录树的结构管理（右键 + 拖动）要先知道服务能不能写。
+     以前只在右键时懒探测，拖动就没法判断 —— 这里开机探测一次
+     （公网/只读服务下 editHostOK() 直接返回 false，一个请求都不发）。 */
+  editPing().then(function (r) { EDIT_OK = !!(r && r.ok && r.edit_ok !== false); })
+            .catch(function () { EDIT_OK = false; });
+  /* ⚠️ 外壳脚本（shell.js）在 index.htm 末尾，而本 iframe 更早开始加载 ——
+      第一次读 window.parent.HB 时它可能还没建出来。立即试一次 + 稍后再试一次。 */
+  syncEditMode();
+  setTimeout(syncEditMode, 400);
+  </script>
+</body>
+</html>

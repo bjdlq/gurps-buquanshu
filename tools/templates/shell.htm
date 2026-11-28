@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="{{DEFAULT_THEME}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="generator" content="text-collection builder">
+<title>{{TITLE}}</title>
+<meta name="description" content="{{DESCRIPTION}}">
+<meta name="keywords" content="{{KEYWORDS}}">
+<link rel="canonical" href="{{BASE_URL}}/">
+{{VERIFY_META}}
+<link rel="icon" href="assets/favicon.svg">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<meta name="theme-color" content="#8e3b2f">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="{{TITLE}}">
+<meta property="og:title" content="{{TITLE}}">
+<meta property="og:description" content="{{DESCRIPTION}}">
+<meta property="og:url" content="{{BASE_URL}}/">
+<meta property="og:locale" content="zh_CN">
+<script type="application/ld+json">
+{{STRUCTURED_DATA}}
+</script>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="{{TITLE}}">
+<script>
+/* 预涂：在 CSS 生效前把主题定下来，避免白屏闪一下 */
+(function () {
+  try {
+    var raw = localStorage.getItem('{{STORAGE_PREFIX}}state');
+    var s = raw ? JSON.parse(raw) : {};
+    var mode = s.theme || '{{DEFAULT_THEME}}';
+    var dark = mode === 'dark' ||
+      (mode === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    document.documentElement.setAttribute('data-theme-mode', mode);
+    if (s.fontUi) document.documentElement.style.fontSize = s.fontUi + 'px';
+    if (s.navWidth) document.documentElement.style.setProperty('--sidebar-width', s.navWidth + 'px');
+  } catch (e) {}
+})();
+</script>
+<link rel="stylesheet" href="assets/shell.css">
+</head>
+<body class="webhelp-app">
+  <header class="app-header">
+    <button class="icon-button sidebar-toggle" id="sidebarToggle" type="button"
+            aria-label="打开目录" aria-controls="sidebar" aria-expanded="true" title="打开或收起目录">
+      <svg class="icon icon-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      <svg class="icon icon-panel-close" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM9 5v14M15 9l-3 3 3 3"/></svg>
+      <span class="mobile-action-label">目录</span>
+    </button>
+
+    <a class="brand" href="index.htm" aria-label="返回首页">
+      <span class="brand-title">{{TITLE}}</span>
+      <span class="brand-version" id="projectVersion"{{VERSION_HIDDEN}}>{{VERSION}}</span>
+    </a>
+
+    <form class="global-search" id="globalSearch" role="search" action="index.htm" method="get">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
+      <label class="visually-hidden" for="globalSearchInput">全文搜索</label>
+      <input id="globalSearchInput" type="search" placeholder="搜索标题与正文……"
+             autocomplete="off" enterkeyhint="search" name="q">
+      <span class="search-mode-chip" id="searchModeChip" title="当前搜索模式">精确</span>
+      <!-- ⚠️ 这个隐藏的提交按钮是**必须的**：搜索选项面板里多了一个「替换为」文本框，
+           HTML 规定「表单里没有提交按钮、且有多个文本输入」时**回车不再触发表单提交**，
+           于是按回车毫无反应（2026-09-23 实测）。 -->
+      <button type="submit" class="visually-hidden" tabindex="-1" aria-hidden="true"></button>
+      <kbd aria-hidden="true">Ctrl / ⌘ K</kbd>
+
+      <!-- 搜索选项：**点击搜索框后下拉显示**（原来是把「精确/模糊」塞成框后面一排小胶囊，
+           用户 2026-09-23：「你就直接放后面，这么图省事呢，好看吗」）。
+           默认「精确」；旧的右下角「🔍 查找」里的范围/选项/替换也一并搬到这里。 -->
+      <div class="search-menu" id="searchMenu" hidden role="dialog" aria-label="搜索选项">
+        <div class="sm-group">
+          <div class="sm-title">匹配方式</div>
+          <label class="sm-opt"><input type="radio" name="smMode" value="exact" checked> 精确搜索<span class="sm-note">整串连续；字间空格算，其他标点不算</span></label>
+          <label class="sm-opt"><input type="radio" name="smMode" value="fuzzy"> 模糊搜索<span class="sm-note">先精确，再按相关度；中文按两字切分</span></label>
+        </div>
+        <div class="sm-group">
+          <div class="sm-title">范围<span class="sm-warn" id="smScopeWarn" hidden>（要本地编辑服务）</span></div>
+          <label class="sm-opt"><input type="radio" name="smScope" value="all" checked> 全站</label>
+          <label class="sm-opt"><input type="radio" name="smScope" value="page"> 当前页</label>
+          <label class="sm-opt"><input type="radio" name="smScope" value="folder"> 本层（同级）</label>
+          <label class="sm-opt"><input type="radio" name="smScope" value="subtree"> 本层及子层</label>
+        </div>
+        <div class="sm-group">
+          <div class="sm-title">选项<span class="sm-warn" id="smOptWarn" hidden>（要本地编辑服务）</span></div>
+          <label class="sm-opt"><input type="checkbox" id="smCase"> 区分大小写</label>
+          <label class="sm-opt"><input type="checkbox" id="smWhole"> 全字匹配</label>
+          <label class="sm-opt"><input type="checkbox" id="smRegex"> 正则表达式</label>
+        </div>
+        <div class="sm-group" id="smReplaceGroup" hidden>
+          <div class="sm-title">替换为</div>
+          <div class="sm-row">
+            <input type="text" id="smReplace" placeholder="替换成……">
+            <button type="button" id="smReplaceAll" class="sm-btn">全部替换</button>
+          </div>
+          <div class="sm-hint">只改本地的 content/，服务端会先留快照。</div>
+        </div>
+      </div>
+
+      <div class="global-search-help" role="note">
+        <strong>搜索提示：</strong><span class="global-search-mode-hint">精确：整串连续出现；字与字之间空格视为相同，其他标点不算</span>。
+        点搜索框可改匹配方式与范围；结果按命中次数排序，点结果即在本页打开并高亮。
+      </div>
+    </form>
+
+    <nav class="header-actions" aria-label="阅读工具">
+      <button class="command-button edit-mode-button" id="editModeButton" type="button" hidden
+              title="进入编辑模式：随便翻页随便改，最后点一次「保存全部」才落盘（Ctrl+E）">
+        <span class="edit-mode-glyph" aria-hidden="true">✎</span>
+        <span>编辑</span>
+      </button>
+
+      <button class="command-button feedback-button" id="feedbackButton" type="button"
+              title="这一页有错？选中文字再点这里，或者直接点我" aria-haspopup="dialog">
+        <span class="feedback-glyph" aria-hidden="true">⚑</span>
+        <span>反馈</span>
+        <span class="feedback-count" id="feedbackCount" hidden></span>
+      </button>
+
+      <button class="icon-button mobile-search-button" id="mobileSearchButton" type="button"
+              aria-label="全文搜索" title="全文搜索">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
+      </button>
+
+      <div class="font-adjust-control">
+        <button class="command-button font-adjust-button" id="fontAdjustButton" type="button"
+                aria-label="字体调整" aria-haspopup="dialog" aria-controls="fontAdjustMenu"
+                aria-expanded="false" title="字体调整">
+          <span class="font-adjust-label">字体调整</span>
+          <span class="font-adjust-glyph" aria-hidden="true">A</span>
+        </button>
+        <div class="font-adjust-menu" id="fontAdjustMenu" role="dialog" aria-label="字体调整" hidden>
+          <div class="font-adjust-title">字体调整</div>
+          <div class="font-slider-group">
+            <div class="font-slider-label">
+              <span>正文内容字体</span>
+              <output id="fontSizeOutput" for="fontSizeRange">{{CONTENT_FONT}}px</output>
+            </div>
+            <input class="font-size-range" id="fontSizeRange" type="range"
+                   min="{{CONTENT_MIN}}" max="{{CONTENT_MAX}}" step="1" value="{{CONTENT_FONT}}"
+                   aria-label="调整正文内容字体">
+            <div class="font-range-scale" aria-hidden="true"><span>{{CONTENT_MIN}}px</span><span>{{CONTENT_MAX}}px</span></div>
+          </div>
+          <div class="font-slider-group">
+            <div class="font-slider-label">
+              <span>目录与其他界面字体</span>
+              <output id="uiFontSizeOutput" for="uiFontSizeRange">{{UI_FONT}}px</output>
+            </div>
+            <input class="font-size-range" id="uiFontSizeRange" type="range"
+                   min="{{UI_MIN}}" max="{{UI_MAX}}" step="1" value="{{UI_FONT}}"
+                   aria-label="调整目录与其他界面字体">
+            <div class="font-range-scale" aria-hidden="true"><span>{{UI_MIN}}px</span><span>{{UI_MAX}}px</span></div>
+          </div>
+          <div class="font-adjust-help">拖动滑块调整正文、目录与界面显示</div>
+        </div>
+      </div>
+
+      <button class="command-button print-button" id="printButton" type="button" title="打印当前文章">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8V3h10v5M7 17H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M7 14h10v7H7z"/><path d="M17 11h1"/></svg>
+        <span>打印</span>
+      </button>
+
+      <button class="icon-button more-button" id="moreButton" type="button"
+              aria-label="更多设置" aria-controls="moreMenu" aria-expanded="false" title="更多设置">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>
+      </button>
+
+      <button class="icon-button theme-button" id="themeButton" type="button"
+              aria-label="切换主题" title="切换浅色或深色主题">
+        <svg class="icon theme-icon-system" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="1.5"/><path d="M8 21h8M12 17v4"/></svg>
+        <svg class="icon theme-icon-light" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        <svg class="icon theme-icon-dark" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15.2A8.4 8.4 0 0 1 8.8 4a8.5 8.5 0 1 0 11.2 11.2z"/></svg>
+      </button>
+    </nav>
+
+    <div class="more-menu" id="moreMenu" hidden>
+      <label for="themeSelect">主题</label>
+      <select id="themeSelect">
+        <option value="light">浅色</option>
+        <option value="dark">深色</option>
+        <option value="system">跟随系统</option>
+      </select>
+      <button class="menu-command menu-font-adjust" id="menuFontAdjust" type="button"
+              aria-haspopup="dialog" aria-controls="fontAdjustMenu">
+        <span>字体调整</span>
+        <output id="menuFontSizeSummary">{{CONTENT_FONT}}px</output>
+      </button>
+      <button class="menu-command" id="menuPrintButton" type="button">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8V3h10v5M7 17H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M7 14h10v7H7z"/></svg>
+        打印当前文章
+      </button>
+    </div>
+  </header>
+
+  <!-- 编辑模式的操作台。只在本地编辑服务可用、且用户主动进入编辑模式后出现。
+       为什么放在外壳而不是正文页：正文 iframe 每翻一页就重载，操作台跟着重载
+       就永远看不到「待保存：3 页」这种跨页状态。 -->
+  <div class="edit-bar" id="editBar" hidden role="toolbar" aria-label="编辑模式操作台">
+    <span class="edit-bar-dot" aria-hidden="true"></span>
+    <span class="edit-bar-title">编辑模式</span>
+    <span class="edit-bar-count" id="editBarCount">没有改动</span>
+    <!-- 提示收进 tooltip：正文工具条 + 编辑栏两行摆满按钮，用户 2026-09-23 明确说挤 -->
+    <button class="edit-bar-hint" id="editBarHint" type="button" aria-label="编辑模式提示"
+            title="左栏可直接拖动分级；拖到最下面的垃圾箱就删">?</button>
+    <span class="edit-bar-spacer"></span>
+    <!-- 回收站：删掉的东西进 work/trash，之前界面上**没有任何入口**能把它们放回去
+         （提示只写「可手工找回」）。2026-09-24 越权删除事故之后补上这个入口。 -->
+    <button class="edit-bar-btn" id="editTrashButton" type="button"
+            title="查看 work/trash 里被删掉的条目，并把它们放回去">🗑 回收站</button>
+    <button class="edit-bar-btn" id="editUndoButton" type="button" title="撤销最后一项**目录**改动（文字的撤销在正文工具条的 ↺）">↩ 撤销目录改动</button>
+    <button class="edit-bar-btn" id="editExportButton" type="button" title="把当前未保存的改动导出成 JSON（保存失败时也可以随时导出）">⤓ 导出改动</button>
+    <button class="edit-bar-btn" id="editDiscardButton" type="button">放弃全部</button>
+    <button class="edit-bar-btn" id="editExitButton" type="button">退出编辑</button>
+    <button class="edit-bar-btn primary" id="editSaveAllButton" type="button" title="保存全部改动（Ctrl+S）">💾 保存全部</button>
+  </div>
+
+  <!-- 草稿恢复条：只在开机时发现「上次没保存成功」的草稿才出现。
+       不自动恢复、不自动进编辑模式，避免用户以为改动已经落盘。 -->
+  <div class="draft-bar" id="draftBar" hidden role="status">
+    <span class="draft-bar-text" id="draftBarText">发现未保存的草稿</span>
+    <button class="draft-bar-btn primary" id="draftRestoreButton" type="button">恢复草稿</button>
+    <button class="draft-bar-btn" id="draftExportButton" type="button">导出</button>
+    <button class="draft-bar-btn" id="draftDiscardButton" type="button">丢弃</button>
+  </div>
+
+  <!-- 保存失败对话框：把「哪里错了、草稿在哪、下一步能点什么」一次说清。
+       以前只有一个 alert，用户没法强存、也没法把改动带走。 -->
+  <div class="fb-mask" id="saveFailModal" hidden role="dialog" aria-modal="true" aria-labelledby="saveFailTitle">
+    <div class="fb-dialog">
+      <h3 id="saveFailTitle">保存失败，改动已留痕</h3>
+      <div class="fb-hint bad" id="saveFailSummary"></div>
+      <div class="save-fail-list" id="saveFailList"></div>
+      <div class="fb-meta" id="saveFailDraft"></div>
+      <div class="fb-row">
+        <button class="fb-btn" id="saveFailExport" type="button">导出改动 JSON</button>
+        <button class="fb-btn" id="saveFailClose" type="button">关闭</button>
+        <button class="fb-btn danger" id="saveFailForce" type="button">确认强存</button>
+        <button class="fb-btn primary" id="saveFailRepair" type="button">自动修复并重存</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="app-layout">
+    <aside class="sidebar" id="sidebar" aria-label="文档导航">
+      <div class="sidebar-tabs" role="tablist" aria-label="导航视图">
+        <button id="tabContents" role="tab" aria-selected="true" aria-controls="navFrame" data-view="contents" type="button">目录</button>
+        <button id="tabIndex" role="tab" aria-selected="false" aria-controls="navFrame" data-view="index" type="button">索引</button>
+        <button id="tabBookmark" role="tab" aria-selected="false" aria-controls="navFrame" data-view="bookmark" type="button">书签</button>
+      </div>
+      <div class="sidebar-view-label" id="sidebarViewLabel" hidden>
+        <span>全文搜索</span>
+        <button id="leaveSearchButton" type="button">返回目录</button>
+      </div>
+      <iframe class="nav-frame" id="navFrame" name="nav" title="文档目录" src="contents.htm"></iframe>
+      <button class="sidebar-collapse" id="sidebarCollapse" type="button">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+        <span>收起目录</span>
+      </button>
+    </aside>
+
+    <div class="sidebar-resizer" id="sidebarResizer" role="separator"
+         aria-label="调整目录宽度" aria-orientation="vertical" tabindex="0"></div>
+    <button class="sidebar-restore" id="sidebarRestore" type="button" aria-label="展开目录" title="展开目录">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+    </button>
+
+    <main class="content-area" id="contentArea">
+      <iframe id="content" name="content" title="文档正文" loading="eager"></iframe>
+      <noscript>
+        <p class="noscript-message">
+          本页需要 JavaScript 才能显示目录与正文。<br>
+          请改用<a href="all.htm">完整目录页</a>浏览全部内容。
+        </p>
+      </noscript>
+    </main>
+  </div>
+
+  <button class="drawer-backdrop" id="drawerBackdrop" type="button" aria-label="关闭目录" tabindex="-1"></button>
+  <div class="live-region" id="liveRegion" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- 点「详见 xxx」跳过去之后，这里浮出一个返回按钮：5 秒后自己淡出，
+       旁边的 ✕ 可以立刻关掉。 -->
+  <div class="refback" id="refBack" hidden role="status">
+    <button class="refback-go" id="refBackGo" type="button">↩ 返回：<span id="refBackLabel"></span></button>
+    <button class="refback-close" id="refBackClose" type="button" aria-label="关闭返回提示">✕</button>
+  </div>
+
+  <script>window.SITE_CONFIG = {{CONFIG_JSON}};</script>
+  <script src="assets/shell.js"></script>
+</body>
+</html>

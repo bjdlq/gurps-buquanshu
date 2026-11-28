@@ -1,0 +1,1015 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>全文搜索</title>
+<script>
+(function () {
+  try {
+    var raw = localStorage.getItem('{{STORAGE_PREFIX}}state');
+    var s = raw ? JSON.parse(raw) : {};
+    var mode = s.theme || '{{DEFAULT_THEME}}';
+    var dark = mode === 'dark' || (mode === 'system' && window.matchMedia &&
+      window.matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    if (s.fontUi) document.documentElement.style.fontSize = s.fontUi + 'px';
+  } catch (e) {}
+})();
+</script>
+<link rel="stylesheet" href="assets/nav.css">
+</head>
+<body>
+  <div class="nav-toolbar">
+    <input id="q" type="search" placeholder="搜索标题与正文…" autocomplete="off" aria-label="全文搜索">
+    <div class="nav-toolbar-row">
+      <span id="status">准备就绪</span>
+      <span class="spacer"></span>
+      <button id="clearBtn" type="button">清空</button>
+    </div>
+  </div>
+  <div class="list" id="results">
+    <div class="nav-empty">输入关键词开始搜索。<br>中文按两字词切分，空格分隔的多个词需同时命中。</div>
+  </div>
+
+  <script>
+  var INDEX_URL = 'search-index.json';
+  var index = null;
+  var loading = false;
+  var INDEX_FAILED = 0;   // 索引加载失败次数（别无限静默重试）
+  var pending = '';
+  var MAX_HITS = 60;
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined && text !== null) e.textContent = text;
+    return e;
+  }
+
+  /* ⚠️ 网络请求一律加超时：一次挂住的请求（CDN/代理/网络半死不活）会让
+     `Promise.all` 永远等下去，界面就停在一个不动的"加载中"。
+     2026-09-23 的公网事故（正文精确搜索恒为 0、状态栏停在「已扫 1/16 片」）
+     就是这类"静默永久等待"的一个变种，所以主索引和分片两条路都得有这道闸。
+     **必须放在顶层作用域**：loadIndex / loadFull 都要用，塞进 loadFull 里
+     外层就够不着了（函数声明只在自己那层作用域里 hoist）。 */
+  function withTimeout(p, ms) {
+    return new Promise(function (resolve, reject) {
+      var t = setTimeout(function () { reject(new Error('超时 ' + Math.round(ms / 1000) + 's')); }, ms);
+      p.then(function (v) { clearTimeout(t); resolve(v); },
+             function (e) { clearTimeout(t); reject(e); });
+    });
+  }
+
+  function loadIndex(cb) {
+    if (index) { cb(); return; }
+    if (loading) { setTimeout(function () { loadIndex(cb); }, 120); return; }
+    if (INDEX_FAILED >= 3) {                 // 别无限静默重试：说清楚，让用户能动手
+      document.getElementById('status').textContent = '索引加载失败（已重试 3 次）';
+      return;
+    }
+    loading = true;
+    document.getElementById('status').textContent = '正在加载索引…';
+    /* ⚠️ 和分片同一个道理：没有超时的话，一次挂住的请求会让这里**永远**停在进行中，
+       用户看到的就是一个不动的"正在加载"。30s 够慢网络传完 676KB 了。 */
+    withTimeout(fetch(INDEX_URL, { cache: 'force-cache' })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }), 30000)
+      .then(function (data) { index = data; loading = false; cb(); })
+      .catch(function (err) {
+        loading = false;
+        INDEX_FAILED++;
+        document.getElementById('status').textContent =
+          '索引加载失败（第 ' + INDEX_FAILED + ' 次）：' + ((err && err.message) || err);
+        document.getElementById('results').textContent = '';
+        document.getElementById('results').appendChild(
+          el('div', 'nav-empty', '无法加载 search-index.json（' + ((err && err.message) || err) +
+             '）。若是直接双击打开 html 文件，请改用本地服务器访问。'));
+      });
+  }
+
+  /* ---------------------------------------------------------------- 全文分片
+     正文倒排表有 9MB+，手机上不该为了搜一次就全下下来。主索引里只有标题索引，
+     全文按顶层分类切成若干 search-post-N.json：先出标题结果，再逐个拉分片，
+     每拉到一片就把结果刷新一次（渐进变多）。老站点（未分片）时走 index.post。
+  */
+  var FULL = {};          // 已加载分片合并后的倒排表 {term: [doc下标]}
+  var TEXT = {};          // 已加载分片的摘要片段 {doc下标: 文本}
+  var fullState = 0;      // 0 未开始 / 1 加载中 / 2 已完成
+  var SHARDS_DONE = 0;    // 已合并的分片数（状态栏要用它把"还要等多久"说清楚）
+  var SHARDS_TOTAL = 0;
+  var SHARD_FAILED = [];  // 加载失败的分片（**必须说出来**，见下面的血泪注释）
+  var SHARD_ERR = 0;
+
+  /* 进度文案：**不要**只说"还在加载" —— 用户看到这句会以为坏了。
+     说清楚"已扫 N/M 片、结果还会增加"，等待就是可理解的。 */
+  function progressNote() {
+    if (fullState === 2 || !SHARDS_TOTAL) return '';
+    return '（已扫 ' + SHARDS_DONE + '/' + SHARDS_TOTAL + ' 片，结果还会增加…）';
+  }
+
+  /* 分片加载不全时也要说清楚 —— 以前是 `.catch(function () {})` 一吞了事，
+     界面照样装成"扫完了"，用户只会看到"搜不到"。 */
+  function failNote() {
+    if (!SHARD_FAILED.length) return '';
+    return '（有 ' + SHARD_FAILED.length + ' 片没加载成功，结果可能不全：' +
+           SHARD_FAILED.slice(0, 2).join('、') + '）';
+  }
+
+  /* ⚠️ 界面刷新**绝不允许把加载管线带崩**。
+     2026-09-23 的事故：分片加载把「计数递减 + 继续拉下一片」写在一条 promise 链的
+     尾巴上，而 run() 也在那一步被调用 —— run() 一旦抛异常，整条链就 rejected，
+     计数永远不减、pump 永远不再被调用，加载**永久停在 1/16**，
+     `fullState` 到不了 2 → 精确搜索（要读正文）在公网上恒为 0。
+     本地因为分片瞬间到位、异常没被触发才看着正常，掩盖了整整一轮。
+     所以：刷新界面一律走这个包了 try/catch 的入口。 */
+  function safeRun() {
+    try {
+      if (pending) run(pending);
+    } catch (e) {
+      SHARD_ERR++;
+      try { console.warn('搜索渲染出错（已隔离，不影响加载）', e); } catch (e2) {}
+    }
+  }
+
+  function postOf(term) {
+    if (index.post) return index.post[term] || [];      // 未分片（旧构建）
+    return FULL[term] || [];
+  }
+
+  function textOf(i) {
+    if (index.text) return index.text[i] || '';         // 未分片（旧构建）
+    return TEXT[i] || '';
+  }
+
+  /* 摘要片段只有前 1500 字，精确搜索命中正文后半段时会假阴性。
+     精确模式额外按倒排候选抓整页 HTML，在客户端验证真正的整串。 */
+  var PAGE_TEXT = {};
+  var PAGE_TEXT_BUDGET = 40;
+  function pageText(doc) {
+    if (!doc || !doc.u) return Promise.resolve('');
+    if (PAGE_TEXT[doc.u]) return PAGE_TEXT[doc.u];
+    PAGE_TEXT[doc.u] = fetch(doc.u, { cache: 'force-cache' })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+      .then(function (html) {
+        var parsed = new DOMParser().parseFromString(html, 'text/html');
+        var root = parsed.querySelector('article') || parsed.body || parsed.documentElement;
+        if (!root) return '';
+        Array.prototype.forEach.call(
+          root.querySelectorAll('nav, footer, script, style, .topic-children, .topic-source'),
+          function (n) { n.remove(); });
+        return root.textContent || '';
+      })
+      .catch(function () { return ''; });
+    return PAGE_TEXT[doc.u];
+  }
+
+  function deepExact(raw, terms, baseRows, done) {
+    if (!index || (hasFullIndex() && fullState !== 2)) { done([]); return; }
+    var re = exactPhraseRe(raw);
+    if (!re) { done([]); return; }
+    var seen = {}, all = [];
+    baseRows.forEach(function (r) { seen[r.i] = 1; });
+    (terms.length ? terms : [raw]).forEach(function (t) {
+      var ids = postOf(t) || [];
+      for (var i = 0; i < ids.length; i++) {
+        var id = ids[i];
+        var doc = index.docs[id];
+        /* 先按范围过滤，再按目录序取前 N 个去抓整页。
+           反例（2026-10-24）：搜「变身」时前 40 个倒排候选全是其他书的，
+           基本集「优势列表 S」被预算截掉 → 本层及子层永远 0 条。 */
+        if (!doc || seen[id] || !inScope(doc)) continue;
+        seen[id] = 1; all.push(id);
+      }
+    });
+    all.sort(function (a, b) {
+      var da = index.docs[a] || {}, db = index.docs[b] || {};
+      return (da.o === undefined ? 1e7 : da.o) - (db.o === undefined ? 1e7 : db.o);
+    });
+    var list = all.slice(0, PAGE_TEXT_BUDGET);
+    var out = [], at = 0, running = 0, finished = false;
+    function finish() { if (finished || at < list.length || running) return; finished = true; done(out); }
+    function one(i) {
+      var doc = index.docs[i];
+      if (!doc || !inScope(doc)) { finish(); return; }
+      running++;
+      pageText(doc).then(function (text) {
+        re.lastIndex = 0;
+        var m = re.exec(text);
+        if (m && (!WHOLE || wholeHit(text, m[0], CASE))) {
+          var titleHit = 0;
+          re.lastIndex = 0;
+          if (re.test(doc.t || '')) titleHit = 1;
+          out.push({ i: i, s: 1, all: true, exact: true, match: m[0],
+                     lcs: String(raw).length, coverage: String(raw).length, terms: 1,
+                     titleHit: titleHit, o: doc.o === undefined ? i : doc.o,
+                     snippet: snippetAround(text, m.index, m[0].length),
+                     highlight: [m[0]] });
+        }
+      }).catch(function () {}).then(function () { running--; finish(); });
+    }
+    function pump() {
+      while (running < 4 && at < list.length) one(list[at++]);
+      if (at >= list.length && !running) finish();
+    }
+    if (!list.length) { done([]); return; }
+    pump();
+  }
+
+  function hasFullIndex() {
+    return !!index.post || !!(index.shards && index.shards.length);
+  }
+
+  function mergeShard(d) {
+    var post = d.post || {};
+    for (var t in post) {
+      if (!Object.prototype.hasOwnProperty.call(post, t)) continue;
+      FULL[t] = FULL[t] ? FULL[t].concat(post[t]) : post[t];
+    }
+    var tx = d.text || {};
+    for (var k in tx) {
+      if (Object.prototype.hasOwnProperty.call(tx, k)) TEXT[k] = tx[k];
+    }
+  }
+
+  /* 分片 URL 带构建版本号：主索引与分片必须来自同一次构建，
+     否则 doc 序号会错位（`textOf(i)` 拿到的不是那一条的正文）→ 精确搜索假阴性。
+     旧构建的索引没有 stamp 字段 → 退回不带版本号的 URL，行为与以前一致。 */
+  function shardUrl(s) {
+    var v = index && index.stamp ? ('?v=' + encodeURIComponent(index.stamp)) : '';
+    return 'search-post-' + s.i + '.json' + v;
+  }
+
+  function loadFull() {
+    if (fullState) return;
+    if (!index.shards || !index.shards.length) { fullState = 2; return; }
+    fullState = 1;
+    SHARDS_TOTAL = index.shards.length;
+    SHARDS_DONE = 0;
+    SHARD_FAILED = [];
+    SHARD_ERR = 0;
+
+    /* 每片的完整生命周期都在自己的 then/catch 里闭环；
+       完成判定交给 Promise.all —— **不再靠手写的 inflight 计数**（那是上一版的病根）。 */
+    function one(s) {
+      return withTimeout(
+        fetch(shardUrl(s), { cache: 'force-cache' })
+          .then(function (r) {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return r.json();
+          })
+          .then(function (d) {
+            mergeShard(d);
+            SHARDS_DONE++;
+          }), 45000)
+        .catch(function (e) {
+          SHARD_FAILED.push(s.i + ':' + ((e && e.message) || e));
+        })
+        .then(safeRun);            // 渐进刷新：每片一次，出错也不会打断管线
+    }
+
+    /* 第六十一轮（2026-10-28 读者反馈「已扫 x/68 片，1-3 秒才 +1」）：
+       原来 4 片一批、批批要等最慢的一片，68 片扫完要一两分钟；「搜不到额外
+       手臂这类优势」其实是等不及、结果只出已加载的几片。改成工作池：每个
+       工人做完立刻领下一片，谁都不等谁；并发 8 对 Pages 毫无压力，全量索引
+       从分钟级降到几秒级。顶部框与左栏框的速度差也随之收窄。 */
+    var queue = index.shards.slice();
+    var CONC = 8;
+
+    function next() {
+      if (!queue.length) return Promise.resolve();
+      return one(queue.shift()).then(next);
+    }
+
+    var workers = [];
+    for (var w = 0; w < CONC; w++) workers.push(next());
+    Promise.all(workers).then(function () {
+      fullState = 2;
+      safeRun();                   // 收尾一定执行
+    });
+  }
+
+  var CJK = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/;
+
+  /* 搜索模式：模糊（原来的行为）/ 精确（整串连续出现）。
+     精确必须查正文，所以要等全文分片（loadFull）加载完 —— 它每加载一片就会
+     用 pending 重新跑一次 run()，所以这里只要"先给个近似结果 + 注明还在加载"即可。 */
+  var MODE = 'fuzzy';
+  /* 旧的右下角「🔍 查找」能干的活，现在由顶栏搜索框的下拉菜单传进来（用户 2026-09-23
+     明确要求"把查找的功能并进来"）：范围、大小写、全字、正则。
+     范围不是"全站"、或者用了正则 → 交给服务端 /__edit/find（它本来就支持这些）。
+     公网没有这个接口，所以外壳那边会把这几项置灰，不会传过来。 */
+  var SCOPE = 'all', CASE = false, WHOLE = false, REGEX = false, CUR = '';
+
+  function openUrl(url, terms) {
+    try {
+      if (window.parent && window.parent.navigate) {
+        window.parent.navigate(url, { history: 'push', highlight: terms });
+        return;
+      }
+    } catch (e) {}
+    window.top.location.href = 'index.htm?page=' + encodeURIComponent(url);
+  }
+
+  /** 服务端查找（范围/正则那一套）的结果列表 */
+  function renderMatches(matches, truncated) {
+    var box = document.getElementById('results');
+    box.textContent = '';
+    if (!matches.length) {
+      box.appendChild(el('div', 'nav-empty', '这个范围里没有匹配的内容。'));
+      return;
+    }
+    var terms = tokenize(pending);
+    matches.slice(0, MAX_HITS).forEach(function (m) {
+      var item = el('div', 'result');
+      item.setAttribute('role', 'button');
+      item.tabIndex = 0;
+      item.appendChild(el('div', 'r-title', m.title || m.id || ''));
+      if (m.category) item.appendChild(el('div', 'r-path', m.category + ' · 第 ' + m.line + ' 行'));
+      var sn = (m.snippet || '').trim();
+      if (sn) item.appendChild(safeHighlight(el('div', 'r-snippet', sn), terms.length ? terms : [String(pending)]));
+      item.addEventListener('click', function () { openUrl(m.url, terms); });
+      item.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openUrl(m.url, terms); }
+      });
+      box.appendChild(item);
+    });
+    void truncated;
+  }
+
+  function serverFind(query) {
+    var status = document.getElementById('status');
+    status.textContent = '在本机范围里查找…';
+    var h = { 'Content-Type': 'application/json' };
+    var tk = '';
+    try { tk = localStorage.getItem('webhelp.edit.token') || ''; } catch (e) {}
+    if (tk) h['X-Edit-Token'] = tk;
+    fetch('/__edit/find', {
+      method: 'POST', headers: h,
+      body: JSON.stringify({ query: query, scope: SCOPE, regex: REGEX, case: CASE,
+                             whole: WHOLE, path: '' })
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (pending !== query) return;
+      if (!d || !d.ok) { status.textContent = (d && d.error) || '查找失败'; return; }
+      var label = { page: '当前页', folder: '本层', subtree: '本层及子层', all: '全站' }[SCOPE] || SCOPE;
+      status.textContent = d.count + ' 处命中 · ' + label +
+        (REGEX ? ' · 正则' : '') + (CASE ? ' · 区分大小写' : '') +
+        (d.truncated ? '（只显示前 400 处）' : '');
+      renderMatches(d.matches || [], d.truncated);
+    }).catch(function () { status.textContent = '查找失败：连不上本地编辑服务'; });
+  }
+
+  /* 精确短语：只允许「字与字之间夹空格」，其他标点/换行一律不算。
+     查询自身的空格也忽略；CASE 默认不区分。 */
+  var EXACT_RE_CACHE = {};
+  function escRe(s) {
+    return String(s || '').replace(/([.*+?^$(){}|[\]\\])/g, '\\$1');
+  }
+  function stripExactSpaces(s) {
+    return String(s || '').replace(/[ \t\u00a0\u3000]+/g, '');
+  }
+  function exactPhraseRe(raw) {
+    var q = stripExactSpaces(raw);
+    if (!q) return null;
+    var key = (CASE ? '1:' : '0:') + q;
+    if (EXACT_RE_CACHE[key]) return EXACT_RE_CACHE[key];
+    var parts = [];
+    for (var i = 0; i < q.length; i++) parts.push(escRe(q.charAt(i)));
+    var re = new RegExp(parts.join('[ \t\u00a0\u3000]*'), CASE ? '' : 'i');
+    EXACT_RE_CACHE[key] = re;
+    return re;
+  }
+  function exactPhraseMatch(text, raw) {
+    var re = exactPhraseRe(raw);
+    if (!re) return null;
+    var m = re.exec(String(text || ''));
+    return m ? m[0] : null;
+  }
+  window.hbExactMatch = function (text, raw) { return !!exactPhraseMatch(text, raw); };
+
+  function exactHit(i, raw) {
+    if (!raw) return false;
+    var doc = index.docs[i] || {};
+    return !!exactPhraseMatch((doc.t || '') + '\n' + (textOf(i) || ''), raw);
+  }
+
+  function tokenize(query) {
+    var out = [];
+    var segs = String(query || '').split(/[\s,，、。；;：:!！?？()（）\[\]【】"'“”‘’]+/);
+    segs.forEach(function (seg) {
+      if (!seg) return;
+      if (CJK.test(seg)) {
+        if (seg.length === 1) { out.push(seg); return; }
+        for (var i = 0; i < seg.length - 1; i++) out.push(seg.substr(i, 2));
+        if (seg.length <= 4) out.push(seg);      // 短词整词也入索引
+      } else {
+        out.push(seg.toLowerCase());
+      }
+    });
+    return out.filter(function (w, i, a) { return w && a.indexOf(w) === i; });
+  }
+
+  function score(terms) {
+    var scores = {};
+    terms.forEach(function (t, ti) {
+      var list = postOf(t);
+      if (!list.length) return;
+      var weight = ti === 0 ? 1.0 : 0.85;
+      for (var i = 0; i < list.length; i++) {
+        var d = list[i];
+        scores[d] = (scores[d] || 0) + weight;
+      }
+    });
+    /* 标题命中加权 */
+    var titleHit = {};
+    terms.forEach(function (t) {
+      var list = (index.tpost || {})[t];
+      if (!list) return;
+      for (var i = 0; i < list.length; i++) {
+        titleHit[list[i]] = (titleHit[list[i]] || 0) + 1;
+        scores[list[i]] = (scores[list[i]] || 0) + 2.5;
+      }
+    });
+    var rows = [];
+    for (var k in scores) {
+      if (!Object.prototype.hasOwnProperty.call(scores, k)) continue;
+      rows.push({ i: parseInt(k, 10), s: scores[k],
+                  all: terms.every(function (t) {
+                    return postOf(t).indexOf(parseInt(k, 10)) >= 0 || (titleHit[k] > 0);
+                  }) });
+    }
+    rows.sort(function (a, b) { return b.s - a.s; });
+    return rows;
+  }
+
+  /* 段落截取：只折叠换行，保留字间空格（精确匹配串可能带空格）。 */
+  function snippetAround(text, at, len) {
+    text = (typeof text === 'string') ? text : (text === null || text === undefined ? '' : String(text));
+    if (!text) return '';
+    if (at < 0) return text.slice(0, 110);
+    var start = Math.max(0, at - 45);
+    var end = Math.min(text.length, at + len + 75);
+    return (start > 0 ? '…' : '') + text.slice(start, end).replace(/\n+/g, ' ') +
+           (end < text.length ? '…' : '');
+  }
+
+  function snippet(docIdx, terms) {
+    var text = textOf(docIdx);
+    // 分片是构建产物，正常都是字符串；但真遇到怪数据也不能把整次搜索炸掉
+    if (typeof text !== 'string') text = (text === null || text === undefined) ? '' : String(text);
+    if (!text) return '';
+    var lower = text.toLowerCase();
+    var at = -1, len = 0;
+    for (var i = 0; i < terms.length; i++) {
+      var p = lower.indexOf(terms[i].toLowerCase());
+      if (p >= 0 && (at < 0 || p < at)) { at = p; len = terms[i].length; }
+    }
+    if (at < 0) return text.slice(0, 110);
+    return snippetAround(text, at, len);
+  }
+
+  function compactMetric(s) {
+    return String(s || '').replace(/[ \t\u00a0\u3000]+/g, '');
+  }
+
+  function queryChars(raw) {
+    var q = compactMetric(raw), out = [], seen = {};
+    for (var i = 0; i < q.length; i++) {
+      var ch = q.charAt(i);
+      if (!CJK.test(ch) || seen[ch]) continue;
+      seen[ch] = 1;
+      out.push(ch);
+    }
+    return out;
+  }
+
+  /* 查询去掉空格后，在 text 里能找到的最长连续子串（返回 text 中的实际写法）。 */
+  function longestSubstring(text, query, caseSensitive) {
+    var hay = caseSensitive ? text : text.toLowerCase();
+    var q = caseSensitive ? query : query.toLowerCase();
+    for (var len = q.length; len > 0; len--) {
+      for (var start = 0; start + len <= q.length; start++) {
+        var sub = q.substr(start, len);
+        var at = hay.indexOf(sub);
+        if (at >= 0) return text.substr(at, len);
+      }
+    }
+    return '';
+  }
+
+  /* 模糊候选：精确优先，再按 lcs/覆盖率/词覆盖排序；中文补单字候选。 */
+  function fuzzyRows(raw, terms) {
+    var q = compactMetric(raw);
+    if (!q) return [];
+    var exactRe = exactPhraseRe(raw);
+    var chars = queryChars(raw);
+    var base = score(terms), baseMap = {};
+    base.forEach(function (r) { baseMap[r.i] = r.s; });
+    var map = {};
+
+    function buildRow(i, text, m, cov) {
+      if (map[i]) return map[i];
+      if (text === undefined) text = (index.docs[i].t || '') + '\n' + (textOf(i) || '');
+      if (cov === undefined) {
+        cov = 0;
+        for (var ci = 0; ci < chars.length; ci++) if (text.indexOf(chars[ci]) >= 0) cov++;
+      }
+      var best = m ? m[0] : longestSubstring(text, q, CASE);
+      var hay = CASE ? text : text.toLowerCase();
+      var termHits = 0;
+      terms.forEach(function (t) {
+        var needle = CASE ? t : t.toLowerCase();
+        if (hay.indexOf(needle) >= 0) termHits++;
+      });
+      var titleText = index.docs[i].t || '';
+      var titleHay = CASE ? titleText : titleText.toLowerCase();
+      var titleBest = CASE ? best : best.toLowerCase();
+      var titleHit = (m && exactRe && (function () {
+        exactRe.lastIndex = 0;
+        return exactRe.test(titleText);
+      })()) || (best && titleHay.indexOf(titleBest) >= 0) ? 1 : 0;
+      var row = {
+        i: i, s: baseMap[i] || 0, all: termHits >= terms.length,
+        exact: !!m, match: m ? m[0] : '', best: best,
+        lcs: m ? q.length : (best ? best.length : 0),
+        coverage: cov === undefined ? 0 : cov,
+        terms: termHits, titleHit: titleHit,
+        o: index.docs[i].o === undefined ? i : index.docs[i].o
+      };
+      var at = -1;
+      if (m) at = m.index;
+      else if (best) at = hay.indexOf(CASE ? best : best.toLowerCase());
+      row.snippet = m ? snippetAround(text, m.index, m[0].length)
+                     : (at >= 0 ? snippetAround(text, at, best.length) : '');
+      row.highlight = m ? [m[0]] : (best ? [best] : terms);
+      map[i] = row;
+      return row;
+    }
+
+    if (chars.length) {
+      for (var i = 0; i < index.docs.length; i++) {
+        var doc = index.docs[i];
+        if (!doc || !inScope(doc)) continue;
+        var text = (doc.t || '') + '\n' + (textOf(i) || '');
+        exactRe.lastIndex = 0;
+        var m = exactRe.exec(text);
+        var cov = 0;
+        for (var c = 0; c < chars.length; c++) {
+          if (text.indexOf(chars[c]) >= 0) cov++;
+        }
+        if (!m && cov === 0) continue;
+        buildRow(i, text, m, cov);
+      }
+    } else {
+      /* 非中文：先放精确行，再补倒排候选；buildRow 遇到已有行会保留精确标记。 */
+      exactScan(raw).forEach(function (r) { map[r.i] = r; });
+      base.forEach(function (r) { buildRow(r.i); });
+    }
+
+    base.forEach(function (r) {
+      if (map[r.i]) return;
+      var row = buildRow(r.i);
+      if (!row.snippet) {
+        row.snippet = (index.docs[r.i] && index.docs[r.i].t ? index.docs[r.i].t : '') +
+          ' · 正文命中（摘要片段未含搜索词）';
+      }
+    });
+
+    var rows = [];
+    for (var k in map) if (Object.prototype.hasOwnProperty.call(map, k)) rows.push(map[k]);
+    rows.sort(function (a, b) {
+      if (a.exact !== b.exact) return a.exact ? -1 : 1;
+      if (a.o !== b.o) return a.o - b.o;
+      if (a.lcs !== b.lcs) return b.lcs - a.lcs;
+      if (a.coverage !== b.coverage) return b.coverage - a.coverage;
+      if (a.terms !== b.terms) return b.terms - a.terms;
+      if (a.titleHit !== b.titleHit) return b.titleHit - a.titleHit;
+      if (a.s !== b.s) return b.s - a.s;
+      return a.i - b.i;
+    });
+    if (WHOLE) {
+      rows = rows.filter(function (row) {
+        var text = (index.docs[row.i].t || '') + '\n' + (textOf(row.i) || '');
+        if (row.exact) return wholeHit(text, row.match, CASE);
+        return terms.every(function (t) { return wholeHit(text, t, CASE); });
+      });
+    }
+    return rows;
+  }
+
+  function highlightIn(node, terms) {
+    if (!terms.length) return node;
+    var html = '';
+    var text = node.textContent || '';
+    var used = [];
+    var lower = text.toLowerCase();
+    var marks = [];
+    terms.forEach(function (t) {
+      var lt = t.toLowerCase();
+      var from = 0, p;
+      while ((p = lower.indexOf(lt, from)) >= 0) {
+        marks.push([p, p + lt.length]);
+        from = p + lt.length;
+        if (marks.length > 60) break;
+      }
+    });
+    if (!marks.length) return node;
+    marks.sort(function (a, b) { return a[0] - b[0]; });
+    var cur = 0;
+    marks.forEach(function (m) {
+      if (m[0] < cur) return;
+      html += escapeHtml(text.slice(cur, m[0]));
+      html += '<mark>' + escapeHtml(text.slice(m[0], m[1])) + '</mark>';
+      cur = m[1];
+    });
+    html += escapeHtml(text.slice(cur));
+    node.innerHTML = html;
+    return node;
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"]/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+    });
+  }
+
+  function openResult(url, terms) {
+    var page = String(url || '').replace(/^topics\//, '');
+    try {
+      if (window.parent && window.parent.navigate) {
+        /* 高亮交给外壳在正文加载完成后执行，避免打在旧文档上 */
+        window.parent.navigate(page, { history: 'push', highlight: terms });
+        return;
+      }
+    } catch (e) {}
+    window.top.location.href = 'index.htm?page=' + encodeURIComponent('topics/' + page);
+  }
+
+  function renderRows(rows, terms) {
+    var box = document.getElementById('results');
+    box.textContent = '';
+    box.setAttribute('data-mode', MODE);
+    if (!rows.length) {
+      box.appendChild(el('div', 'nav-empty', '没有匹配的内容。'));
+      return;
+    }
+    var hits = 0;
+    rows.slice(0, MAX_HITS).forEach(function (row) {
+      var doc = index.docs[row.i];
+      if (!doc) return;
+      hits++;
+      var item = el('div', 'result');
+      item.setAttribute('role', 'button');
+      item.tabIndex = 0;
+      item.setAttribute('data-url', doc.u || '');
+      item.setAttribute('data-exact', row.exact ? '1' : '0');
+      item.setAttribute('data-lcs', String(row.lcs === undefined ? -1 : row.lcs));
+      item.setAttribute('data-coverage', String(row.coverage === undefined ? -1 : row.coverage));
+      item.setAttribute('data-terms', String(row.terms === undefined ? -1 : row.terms));
+      var hi = row.highlight && row.highlight.length ? row.highlight : terms;
+      var title = safeHighlight(el('div', 'r-title', doc.t), hi);
+      if (row.exact) {
+        var titleRow = el('div', 'r-title-row');
+        titleRow.appendChild(title);
+        titleRow.appendChild(el('span', 'r-exact', '精确'));
+        item.appendChild(titleRow);
+      } else {
+        item.appendChild(title);
+      }
+      if (doc.c) item.appendChild(el('div', 'r-path', doc.c));
+      var sn = row.snippet || safeSnippet(row.i, terms);
+      if (sn) item.appendChild(safeHighlight(el('div', 'r-snippet', sn), hi));
+      item.addEventListener('click', function () { openResult(doc.u, hi); });
+      item.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openResult(doc.u, hi); }
+      });
+      box.appendChild(item);
+    });
+    void hits;
+  }
+
+  /* 第五十四轮：范围/大小写/全字/正则改为客户端过滤。
+     旧实现把「范围不是 all 或正则」交给 /__edit/find，公网没有这个接口，
+     外壳只能把选项置灰；用户反馈「点击没反应、根本没勾上」。
+     现在：搜索页自己拿主索引的 u/c 与全文分片做过滤。 */
+  var CUR_DOC;
+  function docCurrent() {
+    if (CUR_DOC !== undefined) return CUR_DOC;
+    if (!index || !CUR) return null;
+    var cur = String(CUR).split('#')[0].split('?')[0]
+      .replace(/^https?:\/\/[^/]+\//, '')
+      .replace(/^\.?\//, '');
+    for (var i = 0; i < index.docs.length; i++) {
+      var d = index.docs[i];
+      if (d && d.u === cur) { CUR_DOC = d; return d; }
+    }
+    CUR_DOC = null;
+    return null;
+  }
+
+  function inScope(doc) {
+    if (SCOPE === 'all') return true;
+    var cur = docCurrent();
+    if (!cur) return false;
+    if (SCOPE === 'page') return doc.u === cur.u;
+    var base = cur.c || '';
+    if (SCOPE === 'folder') return (doc.c || '') === base;
+    if (SCOPE === 'subtree') {
+      return (doc.c || '') === base || (doc.c || '').indexOf(base + '/') === 0;
+    }
+    return true;
+  }
+
+  function scopeLabel() {
+    return { all: '全站', page: '当前页', folder: '本层', subtree: '本层及子层' }[SCOPE] || '全站';
+  }
+
+  function isWordChar(ch) {
+    return !!ch && /[A-Za-z0-9_]/.test(ch);
+  }
+
+  function wholeHit(text, term, caseSensitive) {
+    if (!term) return true;
+    var hay = caseSensitive ? text : text.toLowerCase();
+    var t = caseSensitive ? term : term.toLowerCase();
+    var from = 0, p;
+    while ((p = hay.indexOf(t, from)) >= 0) {
+      var before = p > 0 ? hay.charAt(p - 1) : '';
+      var after = hay.charAt(p + t.length);
+      if (!isWordChar(before) && !isWordChar(after)) return true;
+      from = p + t.length;
+    }
+    return false;
+  }
+
+  function filterRows(rows, raw, terms, exactMode) {
+    if (SCOPE === 'all' && !CASE && !WHOLE) return rows;
+    var needles = exactMode ? [raw] : terms;
+    var out = [];
+    for (var k = 0; k < rows.length; k++) {
+      var row = rows[k];
+      var doc = index.docs[row.i];
+      if (!doc || !inScope(doc)) continue;
+      var hay = (doc.t || '') + '\n' + (textOf(row.i) || '');
+      var ok = true;
+      for (var j = 0; j < needles.length; j++) {
+        var n = needles[j];
+        if (!n) continue;
+        if (CASE && hay.indexOf(n) < 0) { ok = false; break; }
+        if (WHOLE && !wholeHit(hay, n, CASE)) { ok = false; break; }
+      }
+      if (ok) out.push(row);
+    }
+    return out;
+  }
+
+  function exactScan(raw) {
+    var re = exactPhraseRe(raw);
+    if (!re) return [];
+    var q = stripExactSpaces(raw);
+    var out = [];
+    for (var i = 0; i < index.docs.length; i++) {
+      var doc = index.docs[i];
+      if (!doc || !inScope(doc)) continue;
+      var text = (doc.t || '') + '\n' + (textOf(i) || '');
+      re.lastIndex = 0;
+      var m = re.exec(text);
+      if (!m) continue;
+      if (WHOLE && !wholeHit(text, m[0], CASE)) continue;
+      var titleHit = 0;
+      re.lastIndex = 0;
+      if (re.test(doc.t || '')) titleHit = 1;
+      var row = { i: i, s: 1, all: true, exact: true, match: m[0],
+                  lcs: q.length, coverage: q.length, terms: 1, titleHit: titleHit,
+                  o: doc.o === undefined ? i : doc.o };
+      row.snippet = snippetAround(text, m.index, m[0].length);
+      row.highlight = [m[0]];
+      out.push(row);
+    }
+    out.sort(function (a, b) {
+      return (a.o - b.o) || (b.titleHit - a.titleHit) || (b.s - a.s) || (a.i - b.i);
+    });
+    return out;
+  }
+
+  function regexRows(raw) {
+    var flags = CASE ? '' : 'i';
+    var re;
+    try {
+      re = new RegExp(raw, flags);
+    } catch (e) {
+      return { error: (e && e.message) || String(e) };
+    }
+    var rows = [], started = Date.now(), truncated = false;
+    for (var i = 0; i < index.docs.length; i++) {
+      if (Date.now() - started > 3000) { truncated = true; break; }
+      var doc = index.docs[i];
+      if (!doc || !inScope(doc)) continue;
+      var hay = (doc.t || '') + '\n' + (textOf(i) || '');
+      if (re.test(hay)) rows.push({ i: i, s: 1, all: true });
+    }
+    return { rows: rows, truncated: truncated };
+  }
+
+  function run(query) {
+    pending = query;
+    var terms = tokenize(query);
+    var status = document.getElementById('status');
+    var raw = String(query || '').trim();
+    if (!terms.length && !(REGEX && raw)) {
+      document.getElementById('results').textContent = '';
+      document.getElementById('results').appendChild(
+        el('div', 'nav-empty',
+           '输入关键词开始搜索。' +
+           '<br><b>模糊</b>：先精确，再按相关度；中文按两字词切分，空格分隔的多个词需同时命中。' +
+           '<br><b>精确</b>：整串连续出现；字与字之间空格视为相同，其他标点不算。'));
+      status.textContent = '准备就绪';
+      return;
+    }
+    loadIndex(function () {
+      if (pending !== query) return;
+
+      /* 第五十四轮：范围/大小写/全字/正则全部在客户端过滤，公网也能用。
+         只有「全部替换」还需要 /__edit/find（外壳里只对本地显示）。 */
+      if (SCOPE !== 'all' && !docCurrent()) {
+        status.textContent = '当前页不在搜索索引里（可能是刚生成的页面），已按全站搜索';
+        SCOPE = 'all';
+      }
+
+      /* ⚠️ 整段渲染包一层：单个文档的怪数据不能让整次搜索炸掉，
+         更不能把分片加载管线带崩（见 safeRun 上面的注释）。 */
+      try {
+        if (REGEX) {
+          /* 语法错误先报，不要卡在「等全文索引」后面才说。 */
+          try {
+            new RegExp(raw, CASE ? '' : 'i');
+          } catch (e) {
+            status.textContent = '正则表达式有误：' + ((e && e.message) || e);
+            return;
+          }
+          if (hasFullIndex() && fullState < 2) {
+            status.textContent = '正则搜索要等全文索引加载完…' + progressNote();
+            loadFull();
+            return;
+          }
+          var got = regexRows(raw);
+          if (got.error) {
+            status.textContent = '正则表达式有误：' + got.error;
+            return;
+          }
+          status.textContent = got.rows.length + ' 条命中 · 正则 · ' + scopeLabel() +
+            (CASE ? ' · 区分大小写' : '') + (got.truncated ? '（结果已截断）' : '') + failNote();
+          renderRows(got.rows, tokenize(raw));
+          if (fullState === 0) loadFull();
+          return;
+        }
+
+        if (MODE === 'exact') {
+          var loaded = (fullState === 2) || !hasFullIndex();
+          if (!loaded) {
+            status.textContent = '正在加载全文索引，加载完再精确搜索…' + progressNote();
+            loadFull();
+            return;
+          }
+          /* 精确组只走 exactScan：不再从倒排 partial 候选里“筛”，避免任何
+             score 结果混进来；字间空格由 exactPhraseRe 处理。 */
+          var hits = exactScan(raw);
+          var msg;
+          if (hits.length) msg = hits.length + ' 条精确命中';
+          else if (!loaded) msg = '全文索引还没加载完，暂时没查到';
+          else if (SHARD_FAILED.length) msg = '没有查到（但有几片没加载成功，结果可能不全）';
+          else msg = '没有连续出现该整串的内容（字间空格视为相同，其他标点不算）';
+          function showExact(rows) {
+            status.textContent = (rows.length ? rows.length + ' 条精确命中' : msg) +
+              ' · 精确 · ' + scopeLabel() +
+              (CASE ? ' · 区分大小写' : '') + (WHOLE ? ' · 全字' : '') +
+              (loaded ? '' : progressNote()) + failNote();
+            renderRows(rows, terms);
+          }
+          showExact(hits);
+          deepExact(raw, terms, hits, function (extra) {
+            if (pending !== query || !extra.length) return;
+            var seen = {};
+            hits.forEach(function (r) { seen[r.i] = 1; });
+            extra.forEach(function (r) { if (!seen[r.i]) { seen[r.i] = 1; hits.push(r); } });
+            hits.sort(function (a, b) {
+              return (a.o - b.o) || (b.titleHit - a.titleHit) || (a.i - b.i);
+            });
+            showExact(hits);
+          });
+          return;
+        }
+
+        var list = fuzzyRows(raw, terms);
+        var exactCount = list.filter(function (r) { return r.exact; }).length;
+        var note = '';
+        if (hasFullIndex() && fullState < 2) {
+          note = '（先按标题和已加载分片出的结果' + progressNote().replace(/^（/, '，');
+        } else if (fullState === 2 && index.shards && index.shards.length) {
+          note = '（含全文）';
+        }
+        status.textContent = (list.length
+          ? (list.length + ' 条命中（精确 ' + exactCount + ' 条优先）')
+          : '无结果') +
+          note + ' · 模糊 · ' + scopeLabel() +
+          (CASE ? ' · 区分大小写' : '') + (WHOLE ? ' · 全字' : '') + failNote();
+        renderRows(list, terms);
+        if (fullState === 0) loadFull();
+      } catch (e) {
+        // 单条数据坏掉不能炸掉整次搜索（这里以前会让分片加载永久停摆）
+        status.textContent = '搜索出错（已隔离）：' + ((e && e.message) || e);
+        try { console.warn('搜索出错', e); } catch (e2) {}
+      }
+    });
+  }
+
+  /* 渲染单条时的护栏：snippet/highlightIn 要处理任意正文，最容易被怪数据绊倒 */
+  function safeSnippet(i, terms) {
+    try { return snippet(i, terms); } catch (e) { return ''; }
+  }
+  function safeHighlight(node, terms) {
+    try { return highlightIn(node, terms); } catch (e) { return node; }
+  }
+
+  function paintMode() {
+    Array.prototype.forEach.call(document.querySelectorAll('.search-mode-btn'), function (b) {
+      var on = b.getAttribute('data-mode') === MODE;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
+  /* quiet=true：外壳（顶栏那个切换）发过来的同步，不要再回报过去，否则来回打转 */
+  function setMode(m, quiet) {
+    MODE = (m === 'exact') ? 'exact' : 'fuzzy';
+    paintMode();
+    if (!quiet) {
+      try {
+        var hb = window.parent && window.parent.HB;
+        if (hb && hb.setSearchMode) hb.setSearchMode(MODE);
+      } catch (e) {}
+    }
+  }
+  window.hbSetMode = function (m, query) {
+    if (query !== undefined) input.value = query;
+    setMode(m, true);
+    var box = document.getElementById('results');
+    if (box) {
+      box.textContent = '';
+      box.appendChild(el('div', 'nav-empty', '正在按' + (MODE === 'exact' ? '精确' : '模糊') + '模式搜索…'));
+    }
+    run(input.value);
+  };
+
+  var input = document.getElementById('q');
+  window.addEventListener('message', function (ev) {
+    var d = ev.data || {};
+    if (!d || d.type !== 'webhelp:search-cur') return;
+    CUR = String(d.cur || '');
+    CUR_DOC = undefined;
+    if (SCOPE !== 'all') run(input.value || '');
+  });
+  var timer = null;
+  input.addEventListener('input', function () {
+    var v = this.value;
+    clearTimeout(timer);
+    timer = setTimeout(function () { run(v); }, 200);
+  });
+  document.getElementById('clearBtn').addEventListener('click', function () {
+    input.value = '';
+    run('');
+    input.focus();
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('.search-mode-btn'), function (b) {
+    b.addEventListener('click', function () { setMode(b.getAttribute('data-mode')); run(input.value); });
+  });
+
+  var initial = '', urlMode = '';
+  try {
+    var sp = new URL(location.href).searchParams;
+    initial = sp.get('q') || '';
+    urlMode = sp.get('mode') || '';
+    SCOPE = sp.get('scope') || 'all';
+    CASE = sp.get('case') === '1';
+    WHOLE = sp.get('whole') === '1';
+    REGEX = sp.get('regex') === '1';
+    CUR = sp.get('cur') || '';
+  } catch (e) {}
+  if (['all', 'page', 'folder', 'subtree'].indexOf(SCOPE) < 0) SCOPE = 'all';
+  if (!CUR) {
+    try {
+      var hb0 = window.parent && window.parent.HB;
+      if (hb0 && hb0.getCurrentPage) CUR = hb0.getCurrentPage() || '';
+    } catch (e) {}
+  }
+  if (!urlMode) {
+    try {
+      var hbMode = window.parent && window.parent.HB && window.parent.HB.getSearchMode;
+      if (hbMode) urlMode = window.parent.HB.getSearchMode() || '';
+    } catch (e) {}
+  }
+  setMode(urlMode || 'fuzzy', true);      // URL 优先；其次父窗口状态；最后才 fuzzy
+  if (initial) { input.value = initial; run(initial); }
+  else input.focus();
+  </script>
+</body>
+</html>

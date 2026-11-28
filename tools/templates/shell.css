@@ -1,0 +1,1001 @@
+/* ==========================================================================
+   阅读外壳样式（index.htm）
+   设计要点：亮/暗双主题、侧栏可拖拽、移动端抽屉、纯 CSS 图标不用图片
+   ========================================================================== */
+
+:root {
+  --shell-bg: #ffffff;
+  --shell-side-bg: #f7f8fa;
+  --shell-text: #1f2328;
+  --shell-text-dim: #656d76;
+  --shell-border: #e3e6ea;
+  --shell-hover: rgba(0, 0, 0, .045);
+  --shell-active: rgba(37, 99, 235, .10);
+  --shell-accent: #2563eb;
+  --shell-accent-soft: #dbe6fe;
+  --shell-shadow: 0 8px 28px rgba(15, 23, 42, .14);
+  --shell-header-h: 52px;
+  --shell-radius: 8px;
+  --shell-ui-font: 16px;
+  --shell-content-font: 20px;
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --shell-bg: #16181d;
+  --shell-side-bg: #1b1e24;
+  --shell-text: #e6e8eb;
+  --shell-text-dim: #9aa3ad;
+  --shell-border: #2b2f37;
+  --shell-hover: rgba(255, 255, 255, .06);
+  --shell-active: rgba(110, 168, 254, .16);
+  --shell-accent: #6ea8fe;
+  --shell-accent-soft: #22304a;
+  --shell-shadow: 0 8px 28px rgba(0, 0, 0, .5);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: var(--shell-bg);
+  color: var(--shell-text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei",
+               "PingFang SC", "Hiragino Sans GB", "Source Han Sans SC", sans-serif;
+  font-size: var(--shell-ui-font);
+  overflow: hidden;
+}
+
+/* ⚠️ 这一条是兜底，别删。`[hidden]` 只是**浏览器默认样式表**里的一条 display:none，
+   作者样式里的任何 display（flex / inline-flex / block）都会把它盖掉 ——
+   元素带着 hidden 属性照样显示。
+   2026-09-23 用户报障就是这么来的：`.edit-bar{display:flex}` 盖掉了 hidden，
+   编辑栏在阅读态、连公网站点上都一直画出来；而非编辑态它的高度是 0px，
+   `align-items:center` 又把内容对中在这条 0 高度线上 → 直接骑在顶栏上、字被遮住，
+   而且「退出编辑/保存全部」因为 `if (!HB.on) return` 全部静默无效。
+   本文件里 `.font-adjust-menu[hidden]` 那种逐元素写法保留，这条防止以后再踩。 */
+[hidden] { display: none !important; }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px; height: 1px;
+  padding: 0; margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------------------------------------------------------------- 顶栏
+   ⚠️ 字号/字重对齐 5e 不全书（https://5echm.kagangtuya.top/index.htm）：
+   参考实现里 `.brand-title{font-size:18px;font-weight:700}`（窄屏回落 15px），
+   我们原来只有 15px。用户 2026-09-23：「最上面的一栏稍微加粗一点，
+   然后泛统不全书字体大一点，仍然是参考 5e 不全书」。 */
+
+.app-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--shell-header-h);
+  padding: 0 10px;
+  /* 下边框比卡片边框实一档，顶栏才「立」得起来（原来是 --shell-border 的浅灰） */
+  border-bottom: 1px solid color-mix(in srgb, var(--shell-border) 82%, var(--shell-text));
+  background: var(--shell-bg);
+  position: relative;
+  z-index: 30;
+  font-weight: 600;
+}
+
+.brand {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  text-decoration: none;
+  color: var(--shell-text);
+  padding: 4px 8px 4px 2px;
+  border-radius: var(--shell-radius);
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+.brand:hover { background: var(--shell-hover); }
+
+.brand-title { font-size: 18px; font-weight: 700; letter-spacing: .2px; }
+
+.brand-version {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--shell-text-dim);
+}
+
+.icon-button,
+.command-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  min-width: 34px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--shell-radius);
+  background: transparent;
+  color: var(--shell-text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+
+.icon-button:hover, .command-button:hover { background: var(--shell-hover); }
+.icon-button:active, .command-button:active { transform: translateY(1px); }
+
+.icon {
+  width: 17px; height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: 0 0 auto;
+}
+
+.icon-panel-close { display: none; }
+body.sidebar-collapsed .icon-menu { display: none; }
+body.sidebar-collapsed .icon-panel-close { display: block; }
+
+/* 主题按钮：按当前主题显示对应图标 */
+.theme-icon-light, .theme-icon-dark { display: none; }
+[data-theme="light"] .theme-icon-light { display: block; }
+[data-theme="dark"] .theme-icon-dark { display: block; }
+[data-theme-mode="system"] .theme-icon-system { display: block; }
+[data-theme-mode="system"] .theme-icon-light,
+[data-theme-mode="system"] .theme-icon-dark { display: none; }
+
+/* ---------------------------------------------------------------- 搜索框 */
+
+.global-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: 1 1 320px;
+  max-width: 620px;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--shell-border);
+  border-radius: 17px;
+  background: var(--shell-side-bg);
+  color: var(--shell-text-dim);
+}
+
+.global-search:focus-within {
+  border-color: var(--shell-accent);
+  background: var(--shell-bg);
+  box-shadow: 0 0 0 3px var(--shell-active);
+}
+
+.global-search input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--shell-text);
+  font: inherit;
+  font-size: 13.5px;
+}
+
+.search-mode-chip {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 7px;
+  margin-right: 2px;
+  border: 1px solid var(--shell-border);
+  border-radius: 11px;
+  background: var(--shell-active);
+  color: var(--shell-accent);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.search-mode-chip.is-fuzzy {
+  background: var(--shell-side-bg);
+  color: var(--shell-text-dim);
+  border-color: var(--shell-border);
+}
+
+.global-search kbd {
+  font: 500 11px/1 ui-monospace, SFMono-Regular, Consolas, monospace;
+  color: var(--shell-text-dim);
+  border: 1px solid var(--shell-border);
+  border-radius: 5px;
+  padding: 4px 5px;
+  background: var(--shell-bg);
+  white-space: nowrap;
+}
+
+/* 搜索选项下拉（点搜索框才出现）。用户 2026-09-23：「改成点击搜索框后下拉的菜单里显示，
+   默认勾选精确搜索」——原来那排行内小胶囊既难看又不该占搜索框的位置。 */
+.search-menu {
+  position: absolute;
+  top: 40px;
+  left: 0;
+  width: min(420px, 92vw);
+  padding: 10px 12px 12px;
+  border: 1px solid var(--shell-border);
+  border-radius: 10px;
+  background: var(--shell-bg);
+  box-shadow: var(--shell-shadow);
+  z-index: 45;
+  font-size: 13px;
+  color: var(--shell-text);
+  text-align: left;
+}
+
+.sm-group { margin-bottom: 8px; }
+.sm-group:last-child { margin-bottom: 0; }
+.sm-title { font-size: 12px; font-weight: 600; color: var(--shell-text-dim); margin-bottom: 3px; }
+.sm-warn { color: #b45309; font-weight: 400; }
+
+.sm-opt {
+  display: block;
+  padding: 3px 2px;
+  cursor: pointer;
+  line-height: 1.5;
+}
+.sm-opt:hover { background: var(--shell-hover); border-radius: 5px; }
+.sm-opt input { margin-right: 6px; }
+.sm-note { color: var(--shell-text-dim); font-size: 11.5px; margin-left: 6px; }
+.sm-opt input:disabled + .sm-note,
+.sm-opt input:disabled ~ span { opacity: .5; }
+
+.sm-row { display: flex; gap: 6px; }
+.sm-row input[type="text"] {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 5px 8px;
+  border: 1px solid var(--shell-border);
+  border-radius: 6px;
+  background: var(--shell-bg);
+  color: var(--shell-text);
+  font: inherit;
+  font-size: 13px;
+}
+.sm-btn {
+  font: inherit;
+  font-size: 12.5px;
+  padding: 5px 10px;
+  border: 1px solid var(--shell-border);
+  border-radius: 6px;
+  background: var(--shell-bg);
+  color: var(--shell-text);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.sm-btn:hover { background: var(--shell-hover); }
+.sm-hint { margin-top: 5px; font-size: 11.5px; color: var(--shell-text-dim); }
+
+.global-search-help {
+  display: none;
+  position: absolute;
+  top: 42px;
+  left: 0;
+  right: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--shell-border);
+  border-radius: var(--shell-radius);
+  background: var(--shell-bg);
+  box-shadow: var(--shell-shadow);
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--shell-text-dim);
+  z-index: 40;
+}
+
+/* 菜单（选项/替换）打开时让位，避免被 z-index 更高的菜单盖住（见 shell.js openSearchMenu） */
+.global-search:focus-within:not(.menu-open) .global-search-help { display: block; }
+.global-search-help code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--shell-side-bg);
+  color: var(--shell-text);
+  font-size: 12px;
+}
+
+.header-actions { display: flex; align-items: center; gap: 2px; margin-left: auto; }
+
+/* ---------------------------------------------------------------- 字体调整 */
+
+.font-adjust-control { position: relative; }
+
+.font-adjust-glyph {
+  font-weight: 700;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.font-adjust-menu,
+.more-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 268px;
+  padding: 14px;
+  border: 1px solid var(--shell-border);
+  border-radius: 10px;
+  background: var(--shell-bg);
+  box-shadow: var(--shell-shadow);
+  z-index: 50;
+}
+
+.font-adjust-menu[hidden], .more-menu[hidden] { display: none; }
+
+.font-adjust-title,
+.more-menu label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--shell-text-dim);
+  margin-bottom: 10px;
+  display: block;
+}
+
+.more-menu { width: 220px; padding: 12px; }
+.more-menu label { margin-bottom: 6px; }
+
+.more-menu select {
+  width: 100%;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--shell-border);
+  border-radius: 6px;
+  background: var(--shell-bg);
+  color: var(--shell-text);
+  font: inherit;
+  font-size: 13px;
+  margin-bottom: 10px;
+}
+
+.menu-command {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--shell-text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.menu-command:hover { background: var(--shell-hover); }
+.menu-command output { color: var(--shell-text-dim); font-size: 12px; }
+
+.font-slider-group { margin-bottom: 14px; }
+.font-slider-group:last-of-type { margin-bottom: 8px; }
+
+.font-slider-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12.5px;
+  margin-bottom: 6px;
+}
+
+.font-slider-label output { color: var(--shell-accent); font-weight: 600; }
+
+.font-size-range {
+  width: 100%;
+  height: 4px;
+  margin: 4px 0;
+  border-radius: 2px;
+  background: var(--shell-border);
+  appearance: none;
+  outline: none;
+  cursor: pointer;
+}
+
+.font-size-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 15px; height: 15px;
+  border-radius: 50%;
+  background: var(--shell-accent);
+  border: 2px solid var(--shell-bg);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .3);
+  cursor: pointer;
+}
+
+.font-size-range::-moz-range-thumb {
+  width: 13px; height: 13px;
+  border-radius: 50%;
+  background: var(--shell-accent);
+  border: 2px solid var(--shell-bg);
+  cursor: pointer;
+}
+
+.font-range-scale {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--shell-text-dim);
+}
+
+.font-adjust-help {
+  font-size: 11.5px;
+  color: var(--shell-text-dim);
+  padding-top: 8px;
+  border-top: 1px solid var(--shell-border);
+}
+
+/* ---------------------------------------------------------------- 布局 */
+
+.app-layout {
+  display: flex;
+  height: calc(100% - var(--shell-header-h));
+  position: relative;
+}
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  width: var(--sidebar-width, 285px);
+  flex: 0 0 auto;
+  min-width: 0;
+  border-right: 1px solid var(--shell-border);
+  background: var(--shell-side-bg);
+  transition: width .16s ease, margin .16s ease;
+}
+
+body.sidebar-collapsed .sidebar { width: 0; border-right: 0; overflow: hidden; }
+
+.sidebar-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 8px 8px 0;
+  border-bottom: 1px solid var(--shell-border);
+  flex: 0 0 auto;
+}
+
+.sidebar-tabs [role="tab"] {
+  flex: 1 1 0;
+  padding: 7px 4px 9px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--shell-text-dim);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  border-radius: 4px 4px 0 0;
+}
+
+.sidebar-tabs [role="tab"]:hover { color: var(--shell-text); background: var(--shell-hover); }
+
+.sidebar-tabs [role="tab"][aria-selected="true"] {
+  color: var(--shell-accent);
+  border-bottom-color: var(--shell-accent);
+  font-weight: 600;
+}
+
+.sidebar-view-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--shell-text-dim);
+  border-bottom: 1px solid var(--shell-border);
+}
+
+.sidebar-view-label[hidden] { display: none; }
+
+.sidebar-view-label button {
+  border: 1px solid var(--shell-border);
+  border-radius: 5px;
+  background: var(--shell-bg);
+  color: var(--shell-text);
+  font: inherit;
+  font-size: 12px;
+  padding: 3px 8px;
+  cursor: pointer;
+}
+
+.sidebar-view-label button:hover { border-color: var(--shell-accent); color: var(--shell-accent); }
+
+.nav-frame {
+  flex: 1 1 auto;
+  width: 100%;
+  border: 0;
+  background: var(--shell-side-bg);
+}
+
+.sidebar-collapse {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 12px;
+  border: 0;
+  border-top: 1px solid var(--shell-border);
+  background: transparent;
+  color: var(--shell-text-dim);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+
+.sidebar-collapse:hover { color: var(--shell-text); background: var(--shell-hover); }
+
+.sidebar-resizer {
+  flex: 0 0 5px;
+  margin-left: -3px;
+  cursor: col-resize;
+  background: transparent;
+  z-index: 20;
+}
+
+.sidebar-resizer:hover, .sidebar-resizer.dragging { background: var(--shell-active); }
+
+body.sidebar-collapsed .sidebar-resizer { display: none; }
+
+.sidebar-restore {
+  display: none;
+  position: absolute;
+  top: 10px;
+  left: 8px;
+  z-index: 25;
+  width: 30px; height: 30px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--shell-border);
+  border-radius: 6px;
+  background: var(--shell-bg);
+  color: var(--shell-text-dim);
+  cursor: pointer;
+  box-shadow: 0 1px 5px rgba(0, 0, 0, .09);
+}
+
+body.sidebar-collapsed .sidebar-restore { display: inline-flex; }
+.sidebar-restore:hover { color: var(--shell-accent); border-color: var(--shell-accent); }
+
+.content-area {
+  flex: 1 1 auto;
+  min-width: 0;
+  position: relative;
+  background: var(--shell-bg);
+}
+
+#content {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+  background: var(--shell-bg);
+}
+
+.noscript-message {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  text-align: center;
+  color: var(--shell-text-dim);
+  line-height: 1.8;
+}
+
+.drawer-backdrop {
+  display: none;
+  position: fixed;
+  inset: var(--shell-header-h) 0 0 0;
+  border: 0;
+  padding: 0;
+  background: rgba(0, 0, 0, .38);
+  z-index: 26;
+  cursor: pointer;
+}
+
+.live-region {
+  position: absolute;
+  width: 1px; height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+/* 搜索视图时侧栏加宽一点，结果更好读 */
+body.search-view { --search-view: 1; }
+
+/* ---------------------------------------------------------------- 移动端 */
+
+.mobile-search-button { display: none; }
+.mobile-action-label { display: none; }
+
+@media (max-width: 860px) {
+  :root { --shell-header-h: 50px; }
+
+  /* 5e 的窄屏取值也是 15px —— 保持同构，避免小屏顶栏折行 */
+  .brand-title { font-size: 15px; }
+
+  .global-search { display: none; }
+  .mobile-search-button { display: inline-flex; }
+  .mobile-action-label { display: inline; font-size: 13px; }
+  .sidebar-toggle { padding: 0 10px; }
+  .brand-version { display: none; }
+  /* ⚠️ 这里**只能藏按钮，不能藏整个控件**（2026-09-29 用户报「手机点字体调整没反应」）：
+     「更多 ▾」菜单里的「字体调整」做的事是 `fontMenu.removeAttribute('hidden')`，
+     而菜单本体 `#fontAdjustMenu` 就在 `.font-adjust-control` 里面 —— 把控件整个
+     `display:none` 掉，菜单就永远画不出来，点了等于没反应。 */
+  .font-adjust-button, .print-button { display: none; }
+  /* 手机上菜单改成贴着视口放，免得被顶栏的裁剪/宽度挤出去 */
+  .font-adjust-menu {
+    position: fixed;
+    top: calc(var(--shell-header-h) + 6px);
+    left: 8px; right: 8px;
+    width: auto;
+  }
+
+  .sidebar {
+    position: absolute;
+    top: 0; bottom: 0; left: 0;
+    z-index: 28;
+    width: min(86vw, 320px);
+    box-shadow: var(--shell-shadow);
+    transform: translateX(-102%);
+    transition: transform .2s ease;
+  }
+
+  body.drawer-open .sidebar { transform: none; }
+  body.drawer-open .drawer-backdrop { display: block; }
+  body.sidebar-collapsed .sidebar { width: min(86vw, 320px); }
+
+  .sidebar-collapse { display: none; }
+  .sidebar-resizer { display: none; }
+  body.sidebar-collapsed .sidebar-restore { display: inline-flex; }
+  .sidebar-restore { top: 8px; left: auto; right: 8px; }
+}
+
+/* ---------------------------------------------------------------- 编辑模式 */
+
+/* 编辑条的高度参与布局计算：它夹在顶栏和主区之间（普通文档流），
+   不把这一档从 .app-layout 里扣掉，正文 iframe 就会被顶出屏幕底部。 */
+:root { --shell-editbar-h: 0px; }
+body.hb-editing { --shell-editbar-h: 40px; }
+body.hb-editing .app-layout { height: calc(100% - var(--shell-header-h) - var(--shell-editbar-h)); }
+body.hb-editing .drawer-backdrop { inset: calc(var(--shell-header-h) + var(--shell-editbar-h)) 0 0 0; }
+
+.edit-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: var(--shell-editbar-h, 40px);
+  padding: 0 12px;
+  background: color-mix(in srgb, var(--shell-accent) 8%, var(--shell-bg));
+  border-bottom: 1px solid var(--shell-border);
+  font-size: 13px;
+  z-index: 29;
+  position: relative;
+}
+
+.edit-bar-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: #d97706;
+  box-shadow: 0 0 0 3px rgba(217, 119, 6, .18);
+  flex: 0 0 auto;
+}
+
+.edit-bar-title { font-weight: 700; }
+.edit-bar-count { color: var(--shell-text-dim); }
+
+/* 提示收成一个小问号（tooltip 里写全文）。以前是一整行文字，和正文工具条
+   摆在一起太挤 —— 用户 2026-09-23：「你不觉得这两栏重复了吗」。 */
+.edit-bar-hint {
+  width: 18px; height: 18px;
+  flex: 0 0 auto;
+  padding: 0;
+  border: 1px solid var(--shell-border);
+  border-radius: 50%;
+  background: var(--shell-bg);
+  color: var(--shell-text-dim);
+  font: inherit;
+  font-size: 11.5px;
+  line-height: 1;
+  cursor: help;
+}
+.edit-bar-hint:hover { background: var(--shell-hover); color: var(--shell-text); }
+.edit-bar-hint.bad { border-color: #b45309; color: #b45309; font-weight: 700; }
+.edit-bar-spacer { flex: 1 1 auto; }
+
+.edit-bar-btn {
+  font: inherit;
+  font-size: 12.5px;
+  padding: 5px 10px;
+  border: 1px solid var(--shell-border);
+  border-radius: 6px;
+  background: var(--shell-bg);
+  color: var(--shell-text);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.edit-bar-btn:hover { background: var(--shell-hover); }
+.edit-bar-btn.primary { border-color: var(--shell-accent); color: var(--shell-accent); font-weight: 600; }
+.edit-bar-btn.primary.hb-armed { background: var(--shell-accent); color: #fff; }
+.edit-bar-btn:disabled { opacity: .5; cursor: default; }
+
+/* 草稿恢复条：固定左下角，和 toast（底部居中）错开。
+   只在真的读到草稿时才显示，不参与版面高度计算。 */
+.draft-bar {
+  position: fixed;
+  left: 14px;
+  bottom: 14px;
+  z-index: 46;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(92vw, 680px);
+  padding: 9px 12px;
+  border: 1px solid #c99a2e;
+  border-radius: 9px;
+  background: #fff8e6;
+  color: #5b4308;
+  box-shadow: var(--shell-shadow);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.draft-bar-text { flex: 1 1 auto; min-width: 0; }
+.draft-bar-btn {
+  font: inherit;
+  font-size: 12.5px;
+  padding: 5px 10px;
+  border: 1px solid #c99a2e;
+  border-radius: 6px;
+  background: #fff;
+  color: #5b4308;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.draft-bar-btn:hover { background: #fff2cc; }
+.draft-bar-btn.primary { background: #b8860b; border-color: #b8860b; color: #fff; font-weight: 600; }
+.draft-bar-btn.primary:hover { filter: brightness(1.06); }
+
+.save-fail-list {
+  margin-top: 10px;
+  max-height: 230px;
+  overflow: auto;
+  padding: 8px 10px;
+  border: 1px solid var(--shell-border);
+  border-radius: 7px;
+  background: var(--shell-side-bg);
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+/* 双保险：编辑栏显示与否**只认 body 上的 .hb-editing**。
+   不依赖 hidden 属性与 --shell-editbar-h 的配合 —— 两者一旦不同步，
+   就会出现「高度 0 但内容照画」从而骑在顶栏上的那种重叠。 */
+body:not(.hb-editing) .edit-bar { display: none; }
+
+.edit-mode-button .edit-mode-glyph { font-size: 14px; }
+.command-button.edit-mode-button { border-color: var(--shell-accent); color: var(--shell-accent); }
+
+/* 反馈按钮：公网也要有，所以它不属于编辑模式那套（不依赖 /__edit/*） */
+.feedback-button .feedback-glyph { font-size: 13px; }
+.feedback-count {
+  margin-left: 5px;
+  padding: 0 5px;
+  border-radius: 8px;
+  background: #b45309;
+  color: #fff;
+  font-size: 11px;
+  line-height: 16px;
+}
+
+/* 编辑模式的提示条（外壳自己的 toast，和正文页里那个不是一套） */
+.hb-shell-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 26px;
+  transform: translate(-50%, 12px);
+  max-width: min(88vw, 620px);
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: rgba(24, 26, 32, .94);
+  color: #fff;
+  font-size: 13.5px;
+  line-height: 1.5;
+  opacity: 0;
+  transition: opacity .25s ease, transform .25s ease;
+  z-index: 60;
+  pointer-events: none;
+}
+.hb-shell-toast.on { opacity: 1; transform: translate(-50%, 0); }
+.hb-shell-toast.bad { background: #8e2f22; }
+
+/* ---------------------------------------------------------------- 返回来源
+   点「详见 xxx」跳走之后浮出来的返回按钮。5 秒后自己淡出（用户要求：
+   「返回按键可以通过等待5秒，或者点击旁边的小叉关闭」）。 */
+.refback {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  display: flex;
+  align-items: stretch;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: var(--shell-shadow);
+  z-index: 55;
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity .22s ease, transform .22s ease;
+  max-width: min(80vw, 420px);
+}
+.refback.on { opacity: 1; transform: none; }
+.refback-go {
+  font: inherit;
+  font-size: 13px;
+  padding: 10px 14px;
+  border: 0;
+  background: var(--shell-accent);
+  color: #fff;
+  cursor: pointer;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.refback-go:hover { filter: brightness(1.06); }
+.refback-close {
+  font: inherit;
+  font-size: 12px;
+  width: 32px;
+  border: 0;
+  border-left: 1px solid rgba(255, 255, 255, .25);
+  background: var(--shell-accent);
+  color: #fff;
+  cursor: pointer;
+}
+.refback-close:hover { filter: brightness(1.06); }
+
+@media (max-width: 860px) {
+  body.hb-editing { --shell-editbar-h: 44px; }
+  .edit-bar { gap: 6px; padding: 0 8px; font-size: 12px; overflow-x: auto; }
+  .edit-bar-hint, .edit-bar-title { display: none; }
+  .command-button.edit-mode-button span:not(.edit-mode-glyph),
+  .command-button.feedback-button span:not(.feedback-glyph) { display: none; }
+  .refback { right: 10px; bottom: 10px; }
+}
+
+/* ---------------------------------------------------------------- 错误反馈 */
+
+.fb-mask {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, .42);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  z-index: 70;
+}
+
+.fb-dialog {
+  width: min(560px, 100%);
+  max-height: 88vh;
+  overflow: auto;
+  background: var(--shell-bg);
+  color: var(--shell-text);
+  border: 1px solid var(--shell-border);
+  border-radius: 12px;
+  box-shadow: var(--shell-shadow);
+  padding: 16px 18px 14px;
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
+.fb-dialog h3 { margin: 0 0 12px; font-size: 15.5px; }
+.fb-label { display: block; margin: 12px 0 4px; font-weight: 600; font-size: 12.5px; color: var(--shell-text-dim); }
+
+.fb-quote {
+  max-height: 7.5em;
+  overflow: auto;
+  padding: 8px 10px;
+  border-left: 3px solid var(--shell-accent);
+  background: var(--shell-side-bg);
+  border-radius: 4px;
+  color: var(--shell-text);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.fb-meta { margin-top: 10px; font-size: 12px; color: var(--shell-text-dim); word-break: break-all; }
+
+.fb-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid var(--shell-border);
+  border-radius: 7px;
+  background: var(--shell-bg);
+  color: var(--shell-text);
+  font: inherit;
+  font-size: 13.5px;
+  resize: vertical;
+}
+.fb-input:focus { outline: 2px solid var(--shell-accent); outline-offset: -1px; }
+
+.fb-hint { margin-top: 10px; font-size: 12px; color: var(--shell-text-dim); }
+.fb-hint.bad { color: #b45309; }
+
+.fb-row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
+
+.fb-btn {
+  font: inherit;
+  font-size: 13px;
+  padding: 7px 14px;
+  border: 1px solid var(--shell-border);
+  border-radius: 7px;
+  background: var(--shell-bg);
+  color: var(--shell-text);
+  cursor: pointer;
+}
+.fb-btn:hover { background: var(--shell-hover); }
+.fb-btn.primary { border-color: var(--shell-accent); background: var(--shell-accent); color: #fff; font-weight: 600; }
+.fb-btn.primary:disabled { opacity: .6; cursor: default; }
+.fb-btn.danger { color: #a03327; border-color: #d7b0aa; }
+
+.fb-foot { margin-top: 10px; text-align: left; }
+.fb-link {
+  font: inherit;
+  font-size: 12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--shell-accent);
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+/* ---------------------------------------------------------------- 打印 */
+
+@media print {
+  .app-header, .sidebar, .sidebar-resizer, .sidebar-restore, .drawer-backdrop { display: none !important; }
+  .edit-bar, .refback, .hb-shell-toast { display: none !important; }
+  .app-layout { height: auto; }
+  .content-area { position: static; }
+  body { overflow: visible; }
+}
+
+/* ---------------------------------------------------------------- 全局细节
+   2026-10-06 第二十四轮补：焦点可见性 + 减少动效（同 topic.css 口径）。 */
+
+:focus-visible {
+  outline: 2px solid var(--shell-accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

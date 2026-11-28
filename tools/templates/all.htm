@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}} · 全部目录</title>
+<meta name="description" content="{{TITLE}}全部目录：{{COUNT}} 条内容，按分类层级完整列出，不依赖 JavaScript 也能浏览。">
+<link rel="canonical" href="{{BASE_URL}}/all.htm">
+<style>
+  :root { color-scheme: light dark; }
+  body {
+    margin: 0;
+    padding: 32px clamp(16px, 5vw, 64px) 80px;
+    font: 15px/1.75 -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei",
+          "PingFang SC", "Hiragino Sans GB", sans-serif;
+    background: #fff; color: #1f2328;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; }
+  h1 { font-size: 1.5em; margin: 0 0 6px; }
+  .sub { color: #6a737d; font-size: .9em; margin-bottom: 28px; }
+  h2 {
+    font-size: 1.12em; margin: 28px 0 8px; padding-bottom: 5px;
+    border-bottom: 1px solid #e6e8eb;
+  }
+  h2:first-of-type { margin-top: 0; }
+  h2 a { color: inherit; }
+  h2 a:hover { color: #2563eb; }
+  ul { margin: 0; padding: 0; list-style: none; }
+  /* 子级列表加缩进 + 左边细线，层级一眼可见（老产物没有 <ul> 嵌套，全都贴在一起） */
+  li > ul { margin: 2px 0 6px 10px; padding-left: 12px; border-left: 1px solid #e6e8eb; }
+  li { margin: 3px 0; }
+  a { color: #2563eb; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  li > strong { color: #57606a; font-weight: 600; }
+  @media (prefers-color-scheme: dark) {
+    body { background: #16181d; color: #e3e6ea; }
+    .sub { color: #98a1ab; }
+    li > strong { color: #9aa3ad; }
+    h2 { border-bottom-color: #2b2f37; }
+    li > ul { border-left-color: #2b2f37; }
+    a { color: #6ea8fe; }
+    h2 a:hover { color: #6ea8fe; }
+  }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>{{TITLE}}</h1>
+    <p class="sub">共 {{COUNT}} 条内容 · 不依赖 JavaScript 的完整目录（点分类标题打开该分类首项）</p>
+    {{TREE_HTML}}
+  </div>
+</body>
+</html>

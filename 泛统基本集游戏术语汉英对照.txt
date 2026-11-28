@@ -1,0 +1,1531 @@
+**翻译原则**：
+1.以下内容是泛统基本集的民间约定俗成的翻译，可以理解为“官方翻译”，请在翻译扩展时保持术语和下文一致，同时因为有了官方翻译，因此以下的术语不再需要用括号标注英文。
+2.Quirk和Perk不翻译。
+3.技能等级里的属性和难度无需翻译，如：攀爬 (A) DX [2]-11。
+4.p.bxxx翻译为基本集第xxx页，其中的b是basic set（基本集）的意思，因此要翻译为“基本集第xxx页”
+5.本表只在词语作为GURPS规则术语使用时才强制适用：表中每个术语都注明其所属规则分类（属性／优势／劣势／技能／技法／法术等），只有当该词在正文中正是用作该类规则术语时，才必须按本表翻译并全书统一（同一优势、技能等在全书任何位置都必须同名，避免玩家看到同一术语出现两个名字）。例如：Zombie只有作为法术名时才固定译“唤起僵尸”，Law只有作为技能名时才固定译“法学”。词语作普通词汇使用时（如行文中泛指的zombie丧尸/僵尸、brother-in-law姻亲），按信达雅正常翻译，不受本表约束。
+
+其他：
+lens：滤镜
+
+属性：
+基本属性：
+ST：力量
+DX：敏捷
+IQ：智力
+HT：体质
+
+次级属性：
+Dmg：伤害值
+BL：基本举力
+HP：生命
+Will：意志
+Per：感知
+FP：体力
+Basic Speed/BS：速度
+Basic Move/BM：移动力
+SM：尺寸修正
+
+外貌（优势）：
+Horrific：恐怖的
+Monstrous：畸形的
+Hideous：可憎的
+Ugly：丑陋的
+Unattractive：无吸引力的
+Average：普通的
+Attractive：有吸引力的
+Handsome/Beautiful：英俊的/美丽的
+Very Handsome/Very Beautiful：非常英俊的/非常美丽的
+Transcendent：天姿国色
+Androgynous：无差别吸引
+Impressive：气质吸引力
+
+外貌优势因子：
+Universal：无视种族的
+Off-the-Shelf Looks：审美疲劳的
+
+语言：
+None：一无所知
+Broken：结巴的
+Accented：有口音的
+Native：纯正的
+
+读写能力：
+Literacy：识字
+Semi-literacy：半文盲
+Illiteracy：文盲
+
+财富（优势）：
+Dead Broke：一贫如洗
+Poor：贫穷
+Struggling：比较贫穷
+Average：平均水平
+Comfortable：宽裕
+Wealthy：富有
+Very Wealthy：非常富有
+Filthy Rich：异常富有
+Multimillionaire：富可敌国
+
+优势（advantage）和对应因子：
+360° Vision：360度视野
+Easy to Hit：脆弱眼部
+3D Spatial Sense：三维空间感
+Absolute Direction：绝对方向感
+Requires Signal：需求信号
+Absolute Timing：绝对时感
+Chronolocation：超时空定位
+Acute Sense：敏锐感官
+Acute Hearing：敏锐听觉
+Acute Taste and Smell：敏锐味觉和嗅觉
+Acute Touch：敏锐触觉
+Acute Vision：敏锐视觉
+Administrative Rank：行政级别
+Affliction：特效攻击
+Advantage：赋予优势
+Attribute Penalty：属性降低
+Coma：昏迷不醒
+Cumulative：效果叠加
+Disadvantage：赋予劣势
+Heart Attack：心力衰竭
+Incapacitation：行动不能
+Irritant：极度不适
+Negated Advantage：消除优势
+Stunning：震慑
+Allies：盟友
+Minion：仆从
+Special Abilities：特殊能力
+Summonable：召唤物
+Sympathy：感同身受
+Unwilling：心有不甘
+Altered Time Rate：异变时流
+Alternate Identity：多重身份
+Legal：合法身份
+Illegal：非法身份
+Ambidexterity：双巧手
+Amphibious：水陆两栖
+Animal Empathy：动物共情
+Animal Friend：动物之友
+Arm DX：灵巧手臂
+Arm ST：强壮手臂
+Artificer：能工巧匠
+Binding：束缚攻击
+Engulfing：难以挣脱
+Only Damaged By X：只受特定伤害
+Sticky：充满粘性
+Unbreakable：无法破坏
+Environmental：环境限制
+One-Shot：无法叠加
+Blessed：被祝福者
+Very Blessed：格外被祝福
+Heroic Feats：英雄壮举
+Brachiator：臂行者
+Breath-Holding：屏息
+Business Acumen：商业嗅觉
+Catfall：猫式落体
+Chameleon：天然迷彩
+Extended：拓展效果
+Always On：总是开启
+Channeling：通灵
+Charisma：超凡魅力
+Claim to Hospitality：互助信条
+Clairsentience：感官投射
+Clairaudience：听觉投射
+Clairosmia：嗅觉投射
+Clairvoyance：视觉投射
+Visible：视点可见
+Claws：爪子
+Blunt Claws：钝爪
+Hooves：蹄子
+Sharp Claws：利爪
+Talons：长爪
+Long Talons：巨爪
+Clerical Investment：教权
+Clinging：走壁
+Specific：特化
+Combat Reflexes：战斗反射
+Common Sense：常识
+Compartmentalized Mind：并行思维
+Controls：控制
+Dedicated Controls：特定控制
+Constriction Attack：勒扼杀法
+Contact Group：情报网
+Contacts：眼线
+Completely Reliable：完全可靠
+Usually Reliable：时常可靠
+Somewhat Reliable：一般可靠
+Unreliable：不可靠
+Courtesy Rank：荣誉头衔
+Cultural Adaptability：文化适应
+Cultural Familiarity：文化熟悉
+Cybernetics：赛博植入物
+Damage Resistance：伤害减免
+Absorption：吸收
+Force Field：力场护盾
+Hardened：硬化
+Reflection：反弹
+Ablative：剥离
+Can't Wear Armor：无法穿着护甲
+Directional：定向
+Flexible：柔软
+Limited：有限
+Semi-Ablative：半剥离
+Tough Skin：硬皮
+Danger Sense：危险感知
+Daredevil：蛮勇福星
+Dark Vision：黑暗视觉
+Color Vision：全彩影像
+Destiny：命运
+Great Advantage：巨大优势
+Major Advantage：重大优势
+Minor Advantage：轻微优势
+Detect：探测
+Precise：精准
+Signal Detection：信号检测
+Vague：模糊
+Digital Mind：数字化心智
+Computing Power：计算力
+Copies：备份
+Uploading：上传
+Discriminatory Hearing：识别性听力
+Discriminatory Smell：识别性嗅觉
+Emotion Sense：情绪感应
+Discriminatory Taste：识别性味觉
+Doesn't Breathe：无需呼吸
+Gills：鳃
+Oxygen Absorption：吸收氧气
+Oxygen Combustion：燃烧氧气
+Oxygen Storage：氧气储存
+Doesn't Eat or Drink：无需饮食
+Doesn't Sleep：无需睡眠
+Dominance：支配
+Double-Jointed：双关节
+Duplication：分身
+Duplicated Gear：复制装备
+No Sympathetic Injury：无共鸣损伤
+Digital：数字化
+Shared Resources：共享资源
+Eidetic Memory：逼真记忆
+Photographic Memory：摄影式记忆
+Elastic Skin：变化皮肤
+Sensitive：敏感
+Empathy：共情
+Enhanced Defences：增强防御
+Enhanced Block：增强盾挡
+Enhanced Dodge：增强闪避
+Enhanced Parry：增强招架
+Enhanced Move：增强移动
+Handling Bonus：操纵性加值
+
+Appearance：外貌
+Enhanced Time Sense：增强时间感
+Enhanced Tracking：增强追踪
+Extended Lifespan：寿命延长
+Extra Arms：额外手臂
+Extra-Flexible：非常灵活
+Long：长
+Foot Manipulators：以脚为手
+No Physical Attack：不能进行物理攻击
+Short：短
+Weak：弱
+Weapon Mount：武器座
+Extra Attacks：额外攻击
+Extra Head：额外头部
+Extraneous：次要头部
+Extra Legs：额外腿部
+Cannot Kick：不能踢击
+Extra Life：额外生命
+Copy：复制
+Requires Body：需要身体
+Extra Mouth：额外口部
+Fashion Sense：时尚感
+Favor：人情
+Fearlessness：无所畏惧
+Filter Lungs：过滤性肺部
+Fit：健康
+Very Fit：非常健康
+Flexibility：灵活
+Flight：飞行
+Newtonian Space Flight：牛顿力学式太空飞行
+Space Flight：太空飞行
+Cannot Hover：不能悬停
+Controlled Gliding：可控滑翔
+Gliding：滑翔
+Lighter Than Air：轻于空气
+Low Ceiling：低上限
+Small Wings：小翼
+Space Flight Only：仅限太空飞行
+Winged：大翼
+Gadgeteer：发明奇才
+Quick Gadgeteer：快速发明奇才
+G-Experience：重力场适应
+Gifted Artist：天才艺术家
+Gizmos：信手拈来
+Gifted Thumb：天才园丁
+Growth：巨大化
+Maximum Size Only：仅限最大尺寸
+Gunslinger：神枪手
+Hard to Kill：难以杀死
+Hard to Subdue：难以击溃
+Healer：妙手仁医
+Healing：治疗
+Heal Injuries：治疗损伤
+Cure Disease：治愈疾病
+Faith Healing：信仰治疗
+Xenohealing：异种治疗
+Disease Only：仅限疾病
+Injuries Only：仅限损伤
+Own Race Only：仅限自己的种族
+Psychic Healing：心灵治疗
+Hermaphromorph：性别变换
+High Manual Dexterity：巧手
+High Pain Threshold：高痛阈
+High TL：高技术等级
+Higher Purpose：崇高目标
+Hyperspectral Vision：高光谱视觉
+Extended Low-Band：低频扩展
+Extended High-Band：高频扩展
+Illuminated：开悟
+Improved G-Tolerance：强化重力适性
+Independent Income：独立收入来源
+Indomitable：不可动摇
+Infravision：红外视觉
+Injury Tolerance：伤害耐受
+Diffuse：弥散
+Homogenous：均质
+No Blood：无血
+No Brain：无脑
+No Eyes：无眼
+No Head：无头
+No Neck：无颈
+No Vitals：无要害
+Unliving：无生命
+Innate Attack：固有攻击
+Insubstantiality：虚体
+Affect Substantial：影响实体
+Can Carry Objects：可以携带物品
+Partial Change：部分实体化
+Usually On：通常开启
+Intuition：直觉
+Intuitive Mathematician：直觉数学家
+Invisibility：隐身
+Affects Machines：影响机器
+Switchable：可开关
+Machines Only：仅限机械
+Substantial Only：仅限实体
+Visible Reflection：映像可见
+Visible Shadow：投影可见
+Jumper：穿越者
+Extra Carrying Capacity：额外载荷
+New Worlds：新世界
+Omni-Jump：时空穿越
+Tracking：追踪
+Tunnel：隧道
+Warp Jump：连穿带瞬
+Cannot Escort：无法搭人
+Cannot Follow：无法被搭
+Drift：漂移
+Limited Jump：受限穿越
+Maximum Range：最大范围
+Naked：裸奔
+Language Talent：语言天赋
+Legal Enforcement Powers：执法权
+Legal Immunity：法律豁免权
+Bardic Immunity：诗人豁免
+Diplomatic Immunity：外交豁免权
+Less Sleep：少眠
+Lifting ST：额外举力
+Lightning Calculator：闪电计算者
+Longevity：长寿
+Luck：幸运
+Extraordinary Luck：非凡的幸运
+Ridiculous Luck：荒谬般的幸运
+Active：主动性
+Aspected：方向性
+Defensive：防御性
+Magery：魔法天赋
+Dance：舞蹈施法
+Dark-Aspected：黑暗倾向
+Day-Aspected：白昼倾向
+Musical：音乐魔法
+Night-Aspected：黑夜倾向
+One College Only：单一学派
+Solitary：孤独施法
+Song：唱歌施法
+Magic Resistance：魔法抗性
+Improved：改良
+Mana Damper：玛那耗竭
+Mana Enhancer：玛那提升
+Mathematical Ability：数学天才
+Medium：灵媒
+Merchant Rank：商务级别
+Metabolism Control：新陈代谢控制
+Hibernation：冬眠
+Microscopic Vision：显微视觉
+Military Rank：军事级别
+Mimicry：拟音
+Mind Control：心灵控制
+Conditioning：调整
+No Memory：毫无记忆
+Conditioning Only：仅限调整
+Puppet：傀儡
+Telepathic：心灵感应
+Mind Probe：心灵探针
+Mind Reading：心灵读取
+Cybernetic：赛博网络
+Sensory：传感
+Universal：普适
+Cybernetic Only：仅限赛博网络
+Racial：种族隔绝
+Sensory Only：仅限传感
+Telecommunication：通讯
+Mind Shield：心灵护盾
+Mindlink：心灵链接
+Modular Abilities：模块化能力
+Computer Brain：计算机大脑
+Chip Slots：芯片插槽
+Super Memorization：超级记忆
+Cosmic Power：超元力量
+Physical：生理
+Spells Only：仅限法术
+Virtual：虚拟
+Musical Ability：天才音乐家
+Neutralize：压制异能
+Power Theft：异能窃取
+One Power：单一异能
+Nictitating Membrane：瞬膜
+Night Vision：夜视
+Obscure：遮蔽
+Stealthy：匿踪
+Oracle：昭示
+Discovery：发现
+Interpretation：解读
+Outdoorsman：生存专家
+Parabolic Hearing：远距离听觉
+Patrons：后台
+Equipment：装备
+Highly Accessible：随时随地联系
+Minimal Intervention：最小化干预
+Secret：秘密
+Payload：载运能力
+Cargo：货舱
+Occupants：客舱
+Exposed：暴露
+Penetrating Vision：透视
+Blockable：可阻断
+Perfect Balance：完美平衡
+Peripheral Vision：广角视觉
+Permeation：穿入
+Pitiable：令人怜悯
+Plant Empathy：植物共情
+Police Rank：警察级别
+Possession：占据
+Assimilation：同化
+Chronic：重复利用
+Mind Swap：心灵交换
+Telecontrol：遥控
+Magical：魔法
+Mindlink Required：需要心灵链接
+No Memory Access：无法获取记忆
+Parasitic：寄生
+Puppet Only：仅限傀儡
+Spiritual：灵魂附体
+Power Investiture：天授力量
+Precognition：预知
+Can't See Own Death：不能看自己的死亡
+One Event：单一事件
+Pressure Support：高压生存
+Protected Sense：感官保护
+Psi Static：心灵静默
+Psychometry：物品解读
+Directed：导向性
+Immersive：浸没
+Active Only：只能主动使用
+Hypersensory：超感官
+Mundane：平凡
+Passive Only：只能被动使用
+Racial Memory：种族记忆
+Radiation Tolerance：辐射耐受力
+Rank：级别
+Rapid Healing：快速愈合
+Very Rapid Healing：高级快速愈合
+Rapier Wit：唇枪舌剑
+Reawakened：觉醒
+Recovery：快速清醒
+Reduced Consumption：降低摄入
+Cast-Iron Stomach：铸铁肠胃
+Food Only：仅限食物
+Water Only：仅限饮水
+Regeneration：自愈
+Heals Radiation：治疗辐射
+Radiation Only：仅治疗辐射
+Regrowth：再生
+Minor：较弱
+Religious Rank：宗教级别
+Reputation：声誉
+Resistant：抵抗力
+Mental Resistance：精神抵抗力
+Scanning Sense：扫描式感官
+Radar：雷达
+Imaging Radar：成像雷达
+Ladar：激光雷达
+Para-Radar：超雷达
+Sonar：声呐
+Extended Arc：扩大扇形
+Multi-Mode：多模式
+Penetrating：穿透
+Targeting：定位
+Targeting Only：只能定位
+Sealed：密封
+Security Clearance：机密许可
+See Invisible：侦测隐形
+Sensitive Touch：敏感触觉
+Serendipity：机缘巧合
+Shadow Form：阴影形态
+Shapeshifting：变身
+Were-Creatures：兽化生物
+Shapeshifting Races：变身种族
+Cosmetic：变更容貌
+Unlimited：无限制
+Mass Conservation：保持质量
+Retains Shape：保持形态
+Shrinking：身体收缩
+Affects Others：作用于他人
+Full Damage：全额伤害
+Full DR：全额DR
+Full HP：全额HP
+Full Move：全额移动力
+Signature Gear：标志性装备
+Silence：悄无声息
+Single-Minded：专心致志
+Slippery：光滑
+Smooth Operator：处事圆滑
+Snatcher：超时空强夺
+Permanent：永久
+Less Weight：减少重量上限
+Specialized：特化
+Unpredictable：无法预测
+Social Chameleon：社交变色龙
+Social Regard：社会认同
+Feared：被畏惧
+Respected：被尊敬
+Venerated：被尊老
+Speak Underwater：水下交谈
+Interface Crossing：跨越介质
+Speak WIth Animals：动物交谈
+Speak WIth Plants：植物交谈
+Special Rapport：特殊联系
+Spines：体刺
+Short Spines：短刺
+Long Spines：长刺
+Spirit Empathy：精魄共情
+Status：社会地位
+Stretching：拉伸肢体
+Striker：近战部位
+Cannot Parry：无法招架
+Clumsy：笨拙
+Limited Arc：弧度限制
+Striking ST：击打力量
+Subsonic Hearing：次声波听觉
+Subsonic Speech：次声波交流
+Super Climbing：超级攀爬
+Super Jump：超级跳跃
+Super Luck：超级幸运
+Supernatural Durability：超自然耐性
+Talents：天赋
+Teeth：牙齿
+Sharp Teeth：利齿
+Sharp Beak：利喙
+Fangs：剑齿
+Telekinesis：念动力
+Grappling and Striking：抓擒和击打
+Levitation：悬浮
+Throwing：投掷
+Magnetic：磁性
+Psychokinetic：心灵致动
+Telescopic Vision：望远视觉
+No Targeting：无法瞄准
+Temperature Control：温度控制
+Cold：制冷
+Heat：加热
+Temperature Tolerance：超温耐受
+Temporal Inertia：世线道标
+Temporary Rank：临时级别
+Tenure：铁饭碗
+Terrain Adaptation：地形适应
+Terror：恐惧
+Trained By A Master：大师传承
+True Faith：真诚信仰
+Tunneling：掘地
+Ultrahearing：超声波听觉
+Ultrasonic Speech：超声波交流
+Ultravision：紫外视觉
+Unaging：不老
+Age Control：年龄控制
+Unfazeable：无所惊扰
+Universal Digestion：普适消化能力
+Unkillable：不死
+Achilles' Heel：阿喀琉斯之踵
+Hindrance：妨碍
+Reincarnation：转生
+Unusual Background：超常背景
+Vacuum Support：真空生存
+Vampiric Bite：吸血鬼之咬
+Versatile：天马行空
+Vibration Sense：振动感应
+Visualization：模拟训练
+Voice：迷人声线
+Walk On Air：空中行走
+Walk on Liquid：水上行走
+Warp：瞬移
+Distance：距离
+Preparation Time：准备时间
+Removal：间接定位
+Fatigue Points：体力耗费
+Blind：盲传
+Reliable：可靠性
+Hyperjump：超空间跃迁
+Psionic Teleportation：心灵传送
+Range Limit：范围限制
+Wealth：财富
+Weapon Master：武器大师
+Wild Talent：无师自通
+Retention：技能保留
+Focused：范围聚焦
+
+Perk：
+Accessory：配件
+Alcohol Tolerance：酒精耐受
+Autotrance：入定
+Deep Sleeper：沉睡者
+Fur：皮毛
+Honest Face：貌似忠良
+No Hangover：不会宿醉
+Penetrating Voice：穿透性的嗓音
+Sanitized Metabolism：清洁代谢
+Shtick：特色
+Xeno-Adaptability：跨种族文化适应
+Zeroed：神秘身份
+
+增强因子（enhancement）：
+Accurate：精准
+Affects Insubstantial：影响虚体
+Affects Substantial：影响实体
+Area Effect：范围效果
+Armor Divisor：护甲除数
+Aura：灵光
+Blood Agent：血液媒介
+Cone：锥形
+Contact Agent：接触皮肤
+Cosmic：超元
+Cyclic：循环
+Damage Modifiers：伤害修正
+Hot Fragments：高热破片
+Delay：延迟
+Drifting：浮动
+Extended Duration：增加持续时间
+Follow-Up：连带效果
+Guided or Homing：制导或寻的
+Increased Range：增加射程
+Jet：射流
+Link：连锁
+Low or No Signature：难以发觉或无形
+Low Signature：难以发觉
+No Signature：无形
+Malediction：咒术
+Mobile：机动
+Overhead：攻顶
+Persistent：持续效果
+Ranged：远程
+Rapid Fire：速射
+Reduced Fatigue Cost：减少FP 消耗
+Reduced Time：减少启动时间
+Respiratory Agent：呼吸媒介
+Selective Area：目标选择性
+Selectivity：增强因子选择性
+Sense-Based：基于感官
+Side Effect：派生效果
+Symptoms：附加症状
+Underwater：能在水下使用
+Variable：强度可变
+Wall：墙体
+
+限制因子（limitation）：
+Accessibility：可用性
+Bombardment：轰击
+Breakable：可破坏的
+Can Be Stolen：可被偷窃
+Costs Fatigue：消耗FP
+Damage Limitations：伤害限制
+Dissipation：消散
+Emanation：发散
+Emergencies Only：仅限紧急情况
+Extra Recoil：增加后坐力
+Inaccurate：不够精准
+Limited Use：有限使用次数
+Melee Attack：近战攻击
+Mitigator：缓解
+Nuisance Effect：不便副作用
+Onset：定时发作
+Pact：契约
+Preparation Required：需要时间准备
+Reduced Range：减少射程
+Resistible：可以抵抗
+Takes Extra Time：需要额外时间
+Takes Recharge：需要充能
+Temporary Disadvantage：临时性劣势
+Trigger：触发器
+Unconscious Only：只能无意识使用
+Uncontrollable：难以控制
+Unique：唯一
+Unreliable：可靠性差
+Untrainable：不能训练
+
+劣势（disadvantage）和对应因子：
+Absent-Mindedness：心不在焉
+Addiction：成瘾
+Alcoholism：酗酒
+Amnesia：失忆症
+Partial Amnesia：部分失忆
+Total Amnesia：完全失忆
+Bad Back：背部不适
+Mild：轻度
+Severe：重度
+Bad Grip：握力不良
+Bad Sight：视力不良
+Farsighted：远视
+Nearsighted：近视
+Bad Smell：气味难闻
+Bad Temper：坏脾气
+Berserk：狂暴
+Battle Rage：战斗狂暴
+Bestial：兽性
+Blindness：目盲
+Bloodlust：嗜血
+Bully：横行霸道
+Callous：冷酷无情
+Cannot Learn：无法学习
+Cannot Speak：无法交谈
+Mute：无法发声
+Charitable：古道热肠
+Chronic Depression：慢性抑郁
+Chronic Pain：慢性疼痛
+Chummy：期待陪伴
+Gregarious：群居动物
+Clueless：不解风情
+Code of Honor：荣誉准则
+Cold-Blooded：变温动物
+Colorblindness：色盲
+Combat Paralysis：战斗麻木
+Compulsive Behavior：强迫型行为
+Compulsive Carousing：聚会成性
+Compulsive Gambling：好赌成性
+Compulsive Generosity：乐善好施
+Compulsive Lying：撒谎成性
+Compulsive Spending：购物狂
+Compulsive Vowing：随口发誓
+Confused：困惑不已
+Cowardice：怯懦
+Curious：好奇
+Cursed：恶咒缠身
+Deafness：失聪
+Debt：债务
+Decreased Time Rate：粘滞时流
+Delusions：错误认知
+Major：较大
+Minor：轻度
+Dependency：依赖
+Aging：衰老
+Dependents：从属
+Employer or acquaintance：职责
+Friend：朋友
+Loved one：挚爱
+Great Disadvantage：巨大劣势
+Major Disadvantage：重大劣势
+Minor Disadvantage：轻微劣势
+Disciplines of Faith：戒律
+Asceticism：禁欲主义
+Monasticism：修道主义
+Mysticism：神秘主义
+Ritualism：仪式主义
+Disturbing Voice：恼人声线
+Divine Curse：神罚
+Draining：枯竭
+Dread：畏怖
+Cannot Be Trapped：无法被困
+Duty：职责
+Extremely Hazardous：极度危险
+Involuntary：被强迫的
+Nonhazardous：不危险的
+Dwarfism：侏儒症
+Dyslexia：阅读障碍
+Easy to Kill：易于杀死
+Easy to Read：不善掩饰
+Electrical：电气结构
+Enemies：敌人
+Evil Twin：邪恶双生子
+Hunter：捕杀
+Rival：对抗
+Unknown：未知
+Watcher：监视
+Epilepsy：癫痫
+Extra Sleep：额外睡眠
+Fanaticism：狂热
+Extreme Fanaticism：极度狂热
+Fat：胖
+Fearfulness：充满恐惧
+Flashback：记忆闪回
+Crippling：残疾
+Fragile：脆弱
+Brittle：易碎
+Combustible：易燃
+Explosive：易爆
+Flammable：高度易燃
+Unnatural：非自然
+Frightens Animals：惊吓动物
+G-Intolerance：弱重力适应
+Gigantism：巨人症
+Gluttony：暴食
+Greed：贪婪
+Guilt Complex：负罪感
+Gullibility：轻信
+Ham-Fisted：手指笨拙
+Hard of Hearing：听力障碍
+Hemophilia：血友病
+Hidebound：思想僵化
+Honesty：遵纪守法
+Horizontal：非直立
+Hunchback：驼背
+Impulsiveness：冲动
+Increased Consumption：增加消耗
+Increased Life Support：额外生命保障需求
+Massive：重量
+Pressurized：加压
+Radioactive：辐射
+Incurious：缺乏好奇心
+Indecisive：优柔寡断
+Infectious Attack：感染攻击
+Innumerate：数学盲
+Insomniac：失眠
+Intolerance：偏见
+Invertebrate：无脊椎
+Jealousy：善妒
+Killjoy：快感缺失
+Kleptomania：偷窃癖
+Klutz：笨拙
+Total Klutz：特别笨拙
+Lame：跛足
+Crippled Legs：部分腿不便
+Legless：缺失全部腿
+Missing Legs：缺失部分腿
+Paraplegic：半身不遂
+Laziness：懒惰
+Lecherousness：风流好色
+Lifebane：死亡灵光
+Light Sleeper：睡眠不安
+Loner：需要独处
+Low Empathy：低共情
+Low Pain Threshold：低痛阈
+Low Self-Image：自轻自贱
+Low TL：低技术等级
+Lunacy：月狂病
+Magic Susceptibility：魔法易感
+Maintenance：需要维护
+Manic-Depressive：躁狂抑郁症
+Megalomania：狂妄自大
+Miserliness：吝啬
+Missing Digit：缺少指头
+Missing Finger：缺少手指
+Missing Thumb：缺少拇指
+Mistaken Identity：易混身份
+Motion Sickness：运动病
+Mundane Background：寻常背景
+Neurological Disorder：神经紊乱
+Night Blindness：夜盲症
+Nightmares：噩梦缠身
+No Depth Perception：无深度视觉
+No Fine Manipulators：无操作肢
+No Manipulators：无肢
+No Legs：无腿
+Aerial：空生
+Aquatic：水生
+Semi-Aquatic：半水生
+Sessile：固定
+Tracked or Wheeled：履带或轮子
+No Sense of Humor：无幽默感
+No Sense of Smell/Taste：无嗅/ 味觉
+Nocturnal：夜行性
+Permanent Paralysis：永久麻痹
+Noisy：吵闹
+Non-Iconographic：图形盲
+Numb：触觉丧失
+Oblivious：不谙世事
+Obsession：执念
+Odious Personal Habits：个人恶习
+On the Edge：不顾一切
+One Arm：独臂
+One Eye：独眼
+One Hand：独手
+Overconfidence：自负
+Overweight：超重
+Pacifism：和平主义
+Cannot Harm Innocents：不能伤害无辜
+Cannot Kill：无法杀戮
+Reluctant Killer：不愿杀人
+Self-Defense Only：只能自卫
+Total Nonviolence：完全非暴力
+Paranoia：疑神疑鬼
+Phantom Voices：幻听
+Annoying：烦人
+Diabolical：恶意
+Disturbing：扰人
+Phobias：恐惧症
+Post-Combat Shakes：阵后战栗
+Pyromania：纵火狂
+Quadriplegic：四肢瘫痪
+Reprogrammable：服从指令
+Restricted Diet：受限食谱
+Substitution：替代品
+Restricted Vision：有限视野
+No Peripheral Vision：无边缘视野
+Tunnel Vision：隧道视野
+Revulsion：镇服
+Sadism：施虐狂
+Imprisonment or Exile：监禁或流放
+Possible Death：可能死亡
+Serious Embarrassment：剧烈羞辱
+Utter Rejection：直接排斥
+Secret Identity：秘密身份
+Self-Destruct：自毁
+Selfish：自我中心
+Selfless：无我
+Semi-Upright：半直立
+Sense of Duty：责任感
+Short Attention Span：注意力缺陷
+Short Lifespan：短命
+Shyness：腼腆
+Skinny：瘦
+Slave Mentality：奴性
+Sleepwalker：梦游者
+Sleepy：嗜睡
+Slow Eater：细嚼慢咽
+Slow Healing：愈合缓慢
+Slow Riser：起床困难
+Social Disease：花柳病
+Social Stigma：社会污名
+Criminal Record：犯罪记录
+Disowned：逐出家族
+Excommunicated：开除教籍
+Ignorant：未受教育
+Minor：未成年人
+Minority Group：少数群体
+Monster：怪物
+Second-Class Citizen：二等公民
+Subjugated：被支配民族
+Uneducated：缺少教育
+Valuable Property：有价财产
+Space Sickness：空间运动不适症
+Split Personality：多重人格
+Squeamish：神经脆弱
+Status：地位
+Stress Atavism：应力返祖
+Moderate：中度
+Stubbornness：顽固
+Stuttering：口齿不清
+Supernatural Features：超自然特征
+No Body Heat：没有体温
+No Reflection：没有镜像
+No Shadow：没有影子
+Pallor：苍白
+Supersensitive：超敏
+Susceptible：易感
+Terminally Ill：不治之症
+Timesickness：时空旅行不适症
+Total Klutz：非常笨拙
+Trademark：个人标记
+Complex：复杂
+Elaborate：华丽
+Simple：简单
+Trickster：作死能手
+Truthfulness：老实
+Uncontrollable Appetite：无尽饥渴
+Unfit：不健康
+Very Unfit：非常不健康
+Unhealing：无法治愈
+Partial：部分无法治愈
+Total：完全无法治愈
+Unique：时缚之人
+Unluckiness：不幸
+Unnatural Features：不自然特征
+Unusual Biochemistry：非正常生化机制
+Very Fat：非常胖
+Vow：誓言
+Great Vow：伟大的誓言
+Major Vow：重大的誓言
+Minor Vow：轻微的誓言
+Vulnerability：易伤
+Fatigue Only：只削减体力
+Weak Bite：弱化咬力
+Weakness：弱点
+Variable：可变
+Weirdness Magnet：灵异磁铁
+
+Quirk：
+Acceleration Weakness：不耐加速
+Alcohol Intolerance：不耐酒精
+Attentive：过度专注
+Bowlegged：罗圈腿
+Broad-Minded：接受异类
+Cannot Float：入水即沉
+Careful：小心翼翼
+Chauvinistic：沙文主义
+Congenial：喜欢有人陪伴的感觉
+Delusions：妄想
+Dislikes：厌恶
+Distinctive Features：鲜明特点
+Distractible：容易分神
+Dreamer：梦想家
+Dull：按部就班
+Habits or Expressions：习惯和口癖
+Horrible Hangovers：可怕的宿醉
+Humble：乐于助人
+Imaginative：想象丰富
+Incompetence：技能缺陷
+Likes：喜欢
+Minor Addiction：小瘾头
+Minor Handicaps：轻度残疾
+Nervous Stomach：胃虚
+Neutered or Sexless：阉割或无性的
+Nosy：爱管闲事
+Obsessions：雄心壮志
+Personality Change：性格变化
+Proud：傲慢
+Responsive：滥施同情
+Staid：呆
+Uncongenial：不合群
+Workaholic：工作狂
+Wounded：旧伤在身
+Xenophilia：异类癖好
+
+技能（skill）：
+Accounting：会计学
+Acrobatics：杂技
+Acting：做戏
+Administration：管理
+Aerobatics：空中杂技
+Airshipman/TL：飞艇乘务员/TL
+Alchemy/TL：炼金术/TL
+Animal Handling†：驯兽†
+Anthropology†：人类学†
+Aquabatics：水上杂技
+Archaeology：考古学
+Architecture/TL：建筑学/TL
+Area Knowledge†：地域知识†
+Armoury/TL†：军械修造/TL†
+Artillery/TL†：火炮/TL†
+Artist†：艺术家†
+Astronomy/TL：天文学/TL
+Autohypnosis：自我催眠
+Axe/Mace：斧/ 锤
+Battlesuit/TL：战斗服/TL
+Beam Weapons/TL†：光束武器/TL†
+Bicycling：自行车
+Bioengineering/TL†：生物工程学/TL†
+Cloning：克隆
+Genetic Engineering：基因工程学
+Tissue Engineering：组织工程学
+Biology/TL†：生物学/TL†
+Blind Fighting：盲斗
+Blowpipe：吹箭
+Boating/TL†：划船/TL†
+Body Control：身体控制
+Body Language：肢体语言
+Body Sense：稳定身形
+Bolas：流星锤
+Bow：弓术
+Boxing：拳击
+Brain Hacking：脑部侵入
+Brainwashing/TL：洗脑/TL
+Brawling：斗殴
+Breaking Blow：破势掌
+Breath Control：呼吸控制
+Broadsword：阔剑
+Camouflage：伪装
+Captivate：魅惑
+Carousing：宴饮
+Carpentry：木匠
+Cartography/TL：制图/TL
+Chemistry/TL：化学/TL
+Climbing：攀爬
+Cloak：斗篷
+Combat Art or Sport：武术表演与运动
+Computer Hacking/TL：电脑黑客/TL
+Computer Operation/TL：电脑操作/TL
+Computer Programming/TL：电脑编程/TL
+Connoisseur†：鉴赏家†
+Cooking：厨艺
+Counterfeiting/TL：假币制造/TL
+Crewman/TL：乘务员/TL
+Criminology/TL：犯罪学/TL
+Cryptography/TL：密码学/TL
+Current Affairs/TL†：时事/TL†
+Dancing：舞蹈
+Detect Lies：察觉谎言
+Diagnosis/TL：诊断/TL
+Diplomacy：外交
+Disguise/TL†：易容/TL†
+Diving Suit/TL：潜水服/TL
+Dreaming：梦境
+Driving/TL†：驾驶/TL†
+Automobile：机动车
+Construction Equipment：工程设备
+Halftrack：半履带车
+Heavy Wheeled：重型汽车
+Hovercraft：气垫船
+Locomotive：机车
+Mecha：机器人
+Motorcycle：摩托车
+Tracked：履带车辆
+Dropping：空投
+Economics：经济学
+Electrician/TL：电气技师/TL
+Electronics Operation/TL†：电子操作/TL†
+Force Shield：力场护盾
+Media：媒体
+Medical：医疗
+Parachronic：超时空
+Psychotronics：心灵科技
+Scientific：科学
+Security：治安防卫
+Sensors：传感
+Sonar：声纳
+Surveillance：监视
+Temporal：时间
+Electronics Repair/TL†：电子维修/TL†
+Engineer/TL†：工程学/TL†
+Artillery：火炮
+Civil：土木
+Clockwork：发条装置
+Combat：战斗
+Electrical：电气
+Electronics：电子
+Materials：材料
+Microtechnology：微型技术
+Mining：采掘
+Nanotechnology：纳米科技
+Robotics：机器人
+Small Arms：轻武器
+Vehicle Type：交通工具
+Enthrallment：惑控
+Environment Suit/TL：防护服/TL
+Erotic Art：房中术
+Escape：逃脱
+Esoteric Medicine：秘传医术
+Exorcism：驱魔
+Expert Skill†：专家技能†
+Explosives/TL†：炸药/TL†
+Demolition：爆破
+Fireworks：烟火
+Falconry：训鹰
+Farming/TL：农耕/TL
+Fast-Draw†：即时备战†
+Fast-Talk：唬骗
+Filch：偷窃
+Finance：金融
+Fire Eating：吞火
+First Aid/TL：急救/TL
+Fishing：捕鱼
+Flail：连枷
+Flying Leap：飞跃
+Force Sword：能量剑
+Force Whip：能量鞭
+Forced Entry：破门
+Forensics/TL：刑侦学/TL
+Forgery/TL：伪造文书/TL
+Fortune-Telling†：预言†
+Forward Observer/TL：前方观察员/TL
+Free Fall：自由落体
+Freight Handling/TL：装卸/TL
+Gambling：赌博
+Game：游戏
+Gardening：园艺
+Garrote：绞杀
+Geography/TL†：地理学/TL †
+Geology/TL†：地质学/TL†
+Gesture：手势
+Group Performance：团体表演
+Choreography：团体舞
+Conducting：指挥
+Directing：导演
+Fight Choreography：武术表演
+Gunner/TL†：炮手/TL†
+Guns/TL†：枪械/TL†
+GL：榴弹发射器
+LAW：轻型反装甲武器
+LMG：轻机枪
+SMG：冲锋枪
+Hazardous Materials/TL†：危险材料/TL†
+Heraldry：纹章学
+Herb Lore/TL：草药学识/TL
+Hidden Lore/TL：隐秘学识/TL
+Hiking：远足
+History†：历史学†
+Hobby Skill：业余爱好技能
+Holdout：物品藏身
+Housekeeping：家政
+Hypnotism：催眠术
+Immovable Stance：千斤坠
+Innate Attack†：固有攻击†
+Beam：光束
+Breath：吐息
+Gaze：凝视
+Projectile：投射物
+Intelligence Analysis/TL：情报分析/TL
+Interrogation：审讯
+Intimidation：威吓
+Invisibility Art：凭空消失
+Jeweler/TL：珠宝加工/TL
+Jitte/Sai：十手/ 钗
+Judo：抓擒技击
+Jumping：跳跃
+Karate：空手技击
+Kiai：气合
+Knife：短刀
+Knot-Tying：结绳
+Kusari：锁分铜
+Lance：骑枪
+Lasso：套索
+Law†：法学†
+Leadership：领导力
+Leatherworking：皮革加工
+Lifting：举重
+Light Walk：踏雪无痕
+Linguistics：语言学
+Lip Reading：读唇
+Liquid Projector/TL†：液体喷射器/TL†
+Literature：文学
+Lockpicking/TL：开锁/TL
+Machinist/TL：机工/TL
+Main-Gauche：副手短剑
+Makeup/TL：化妆/TL
+Market Analysis：市场分析
+Masonry：石工
+Mathematics/TL†：数学/TL†
+Mechanic/TL†：机修/TL†
+Meditation：冥想
+Melee Weapon：近战武器
+Mental Strength：精神力量
+Merchant：商人
+Metallurgy/TL：冶金学/TL
+Meteorology/TL†：气象学/TL†
+Mimicry†：模仿声音†
+Animal Sounds：兽声
+Bird Calls：鸟鸣
+Speech：人声
+Mind Block：心灵封锁
+Monowire Whip：单分子鞭
+Mount：坐骑
+Musical Composition：谱曲
+Musical Influence：音乐影响
+Musical Instrument†：乐器†
+Naturalist†：博物学†
+Navigation/TL†：导航/TL†
+NBC Suit/TL：三防服/TL
+Observation：观察
+Occultism：神秘学
+Packing：赶马
+Paleontology/TL†：古生物学/TL†
+Panhandling：乞讨
+Parachuting/TL：跳伞/TL
+Parry Missile Weapons：招架投射武器
+Performance：表演
+Persuade：说服
+Pharmacy/TL†：药剂学/TL†
+Philosophy†：哲学†
+Photography/TL：摄影/TL
+Physician/TL：医师/TL
+Physics/TL：物理学/TL
+Physiology/TL†：生理学/TL†
+Pickpocket：扒窃
+Piloting/TL†：飞行驾驶/TL†
+Poetry：诗歌
+Poisons/TL：毒药/TL
+Polearm：长柄武器
+Politics：政治
+Power Blow：斗气击
+Pressure Points：点穴
+Pressure Secrets：点脉大法
+Professional Skill：职业技能
+Propaganda/TL：宣传/TL
+Prospecting/TL：探矿/TL
+Psychology：心理学
+Public Speaking：演讲
+Push：推劲
+Rapier：刺剑
+Religious Ritual†：宗教仪式†
+Research/TL：研究/TL
+Riding†：骑术†
+Ritual Magic†：仪式魔法†
+Running：跑步
+Saber：军刀
+Savoir-Faire†：礼仪†
+Scrounging：搜集
+Scuba/TL：水肺/TL
+Seamanship/TL：航海术/TL
+Search：搜查
+Sewing/TL：缝纫/TL
+Sex Appeal：性感
+Shadowing：尾随
+Shield†：盾牌†
+Buckler：手盾
+Force：力场
+Shield：盾牌
+Shiphandling/TL†：船舶掌握/TL†
+Shortsword：短剑
+Singing：唱歌
+Skating：滑冰
+Skiing：滑雪
+Sleight of Hand：手上功夫
+Sling：投石索
+Smallsword：小剑
+Smith/TL†：金属加工/TL†
+Smuggling：走私
+Sociology：社会学
+Soldier/TL：士兵/TL
+Spacer/TL：宇航员/TL
+Spear：枪矛
+Spear Thrower：投矛器
+Speed-Reading：速读
+Sports：运动
+Staff：棍棒
+Stage Combat：武戏
+Stealth：潜行
+Strategy†：战略†
+Streetwise：黑街
+Submarine/TL†：潜艇操作/TL†
+Submariner/TL：潜艇艇员/TL
+Suggest：劝导
+Sumo Wrestling：相扑摔技
+Surgery/TL：手术/TL
+Survival†：生存†
+Sway Emotions：支配情绪
+Swimming：游泳
+Symbol Drawing†：绘制符文†
+Tactics：战术
+Teaching：教学
+Teamster†：赶车†
+Thaumatology：魔导学
+Theology†：神学†
+Throwing Art：投掷绝学
+Thrown Weapon†：投掷武器†
+Tonfa：武术拐
+Traps/TL：陷阱/TL
+Two-Handed Axe/Mace：双手斧/ 锤
+Two-Handed Flail：双手连枷
+Two-Handed Sword：双手剑
+Typing：打字
+Urban Survival：城市生存
+Vacc Suit/TL：真空服/TL
+Ventriloquism：腹语术
+Veterinary/TL：兽医学/TL
+Weather Sense：观天
+Weird Science：怪诞科学
+Whip：鞭子
+Wrestling：摔跤
+Writing：写作
+Zen Archery：禅箭术
+
+技法（technique）：
+Arm Lock：腕缄/ 锁臂
+Back Kick：后踢
+Choke Hold：锁喉
+Disarming：缴械
+Elbow Strike：肘击
+Feint：佯攻
+Finger Lock：指节锁
+Ground Fighting：地面格斗
+Horse Archery：骑射
+Impersonate：扮演
+Jump Kick：飞踢
+Kicking：踢击
+Knee Strike：膝击
+Lifesaving：救生
+Motion-Picture Camera：电影摄像机
+Neck Snap：折颈
+No-Landing Extraction：离地接取
+Off-Hand Weapon Training：副手武器训练
+Retain Weapon：维持武器
+Rope Up：爬绳
+Scaling：攀登
+Set Trap：设置圈套式炸弹
+Slip Handcuffs：脱拷术
+Sweep：扫击
+Work by Touch：凭触觉开锁
+
+关于武器表格：
+sw：挥舞
+thr：戳击
+Acc：精度
+RoF：射速
+Shots：载弹量
+reach：触及（触及C的“C”不需要翻译）
+parry：招架
+cost：花费
+Bulk：笨重
+notes：附注
+Legality Class/LC：合法等级
+
+关于伤害类型：
+aff：特效攻击
+burn：灼烧
+cor：腐蚀
+cr：钝击
+cut：切割
+fat：疲劳
+imp：穿刺
+pi-：小型贯通
+pi：中型贯通
+pi+：大型贯通
+pi++：巨型贯通
+spec.：特殊
+tox：毒性
+
+魔法术语（magic glossary）：
+abort：中止施法
+backfire：法术逆行
+base skill：基础技能( 值)
+basic skill：基本法术
+cancel：取消法术
+caster：施法者
+class：法术类别
+college：学派/系
+effective skill：等效技能( 值)
+Enchantment spell：附魔法术
+energy：能量
+grimoire：法术书
+High Mana：高玛那
+Low Mana：低玛那
+mage：法师
+maintain：维持
+mana：玛那
+Melee spell：近战法术
+Missile spell：飞弹法术
+No Mana：无玛那
+Normal Mana：标准玛那
+Prerequisites：前置条件
+Resisted spell：可抵抗法术
+spell：法术
+subject：目标
+Very High Mana：极高玛那
+wizard：巫师
+
+法术（spell）：
+Analyze Magic：分析魔法
+Apportation：漂浮术
+Armor：盔甲术
+Awaken：唤醒术
+Banish：放逐术
+Blur：模糊术
+Breathe Water：水中呼吸
+Clumsiness：笨拙术
+Cold：寒冷术
+Command：命令术
+Continual Light：持久光亮
+Counterspell：反制法术
+Create Air：创造空气
+Create Earth：创造土石
+Create Fire：创造火焰
+Create Water：创造水体
+Darkness：黑暗术
+Daze：恍惚术
+Death Vision：死亡幻景
+Deathtouch：死亡之触
+Deflect Energy：偏转能量
+Deflect Missile：偏转飞弹
+Destroy Water：摧毁水体
+Detect Magic：侦测魔法
+Dispel Magic：驱散魔法
+Earth to Air：化土为气
+Earth to Stone：化土为石
+Entombment：禁锢术
+Explosive Fireball：爆裂火球
+Extinguish Fire：灭火术
+Fireball：火球术
+Flesh to Stone：血肉石化
+Fog：迷雾术
+Foolishness：愚笨术
+Forgetfulness：遗忘术
+Great Haste(VH)：大加速术(VH)
+Great Healing(VH)：大治疗术(VH)
+Haste：加速术
+Heat：加热术
+Hide Thoughts：思维隐藏
+Hinder：迟缓术
+Icy Weapon：寒冰武器
+Identify Spell：鉴别法术
+Ignite Fire：引燃术
+Itch：发痒术
+Lend Energy：借出能量
+Lend Vitality：借出生命
+Light：光亮术
+Lightning：闪电束
+Lockmaster：开锁术
+Magelock：魔法锁
+Major Healing(VH)：高级治疗(VH)
+Mass Daze：群体恍惚
+Mass Sleep：群体睡眠
+Mind-Reading：读心术
+Minor Healing：次级治疗
+No-Smell：除味术
+Pain：痛苦术
+Paralyze Limb：肢体麻痹
+Planar Summons：位面召唤
+Plane Shift(VH)：位面传送(VH)
+Predict Weather：预测天气
+Purify Air：净化空气
+Purify Water：净化水体
+Recover Energy：能量回复
+Resist Cold：抵抗寒冷
+Resist Fire：抵抗火焰
+Rooted Feet：原地生根
+Seek Earth：搜寻土石
+Seeker：搜索术
+Sense Emotion：感知情绪
+Sense Foes：感知敌意
+Sense Spirit：感知魂魄
+Shape Air：空气塑形
+Shape Earth：土石塑形
+Shape Fire：火焰塑形
+Shape Water：水体塑形
+Shield：护盾术
+Sleep：睡眠术
+Spasm：抽筋术
+Stench：毒云术
+Stone to Earth：化石为土
+Stone to Flesh：解除石化
+Summon Demon：召唤恶魔
+Summon Spirit：召唤魂魄
+Trace：跟踪术
+Truthsayer：测谎术
+Turn Zombie：驱散僵尸
+Walk on Air：空中行走
+Wither Limb：肢体枯萎
+Zombie：唤起僵尸
+
+异能（psi）：
+Anti-psi：反灵能( 者)
+ESP：超感知
+ESP Talent：超感知系异能天赋
+Esper：超感者
+latent：潜能者
+PK Talent：心灵致动系异能天赋
+Psi：灵能( 者)
+psionic：心灵异能
+psychic healing：心灵治疗
+Psychic Healing Talent：心灵治疗系异能天赋
+screamer：尖啸者
+Talent：异能天赋
+telepath：传心者
+telepathy：心灵感应
+Telepathy Talent：心灵感应系异能天赋
+teleportation：心灵传送
+Teleportation Talent：心灵传送系异能天赋
